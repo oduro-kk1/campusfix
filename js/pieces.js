@@ -9,10 +9,9 @@ const tally = reports => {
 };
 const LEGEND = '<ul class="legend"><li class="pending">Waiting</li><li class="progress">Being fixed</li><li class="resolved">All fixed</li></ul>';
 const SVG = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-/* Satellite and street views, location, full screen, building buttons and a card. plain: the map alone. flat: no 3D, for
-   placing a pin exactly. */
+/* 3D campus on satellite or street ground, location, full screen, building buttons and a card. plain: the map alone. */
 const mapSlot = (caption, cls = '') => `<div class="campus ${cls}" data-map>
-  <div class="map-bar"><div class="seg" role="group" aria-label="Map view">${[...(cls ? [] : [['3d', '3D']]), ['satellite', 'Satellite'], ['street', cls ? 'Street map' : 'Street']].map(([v, t]) => `<button type="button" data-view="${v}" aria-pressed="${v === 'satellite'}">${t}</button>`).join('')}</div>
+  <div class="map-bar"><div class="seg" role="group" aria-label="Map view">${[['satellite', '3D Satellite'], ['street', '3D Street']].map(([v, t]) => `<button type="button" data-view="${v}" aria-pressed="${v === 'satellite'}">${t}</button>`).join('')}</div>
     <button type="button" class="tool" data-locate aria-label="Find my location">${SVG('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>')}</button>
     <button type="button" class="tool" data-full aria-pressed="false" aria-label="Full screen map">${SVG('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}</button></div>
   ${caption ? `<p class="map-hint">${caption}</p>` : ''}

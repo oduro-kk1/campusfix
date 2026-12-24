@@ -101,7 +101,7 @@ function pageList(q, kind) {
         : empty(`No ${noun}s yet`, tech ? 'Work assigned to you will appear here.' : 'When you report a fault, you can follow it from here.', u.role === 'reporter' ? newButton : ''));
   };
   return { title, html: head(title, `Find and follow maintenance ${tech ? 'tasks' : 'reports'}.`, u.role === 'reporter' ? newButton : '') +
-    `<nav class="tabs" aria-label="Status">${tabs.map(([s, t]) => `<a href="${url({ status: s })}" ${get('status') === s ? 'aria-current="true"' : ''}>${t}<span class="num">${s ? count(all, s) : all.length}</span></a>`).join('')}</nav>
+    `<nav class="tabs" aria-label="Status">${tabs.map(([s, t]) => `<a href="${url({ status: s })}" ${get('status') === s ? 'aria-current="true"' : ''}>${t}<span class="num">${s ? count(all, s) : all.length}</span></a>`).join('<i aria-hidden="true"></i>')}</nav>
     <div class="tools"><label class="sr" for="search">Search ${tech ? 'tasks' : 'reports'}</label><input type="search" id="search" placeholder="Search ${tech ? 'tasks' : 'reports'}..." value="${esc(get('q'))}">
       <div class="anchor"><button type="button" class="btn" data-pop="pop-filter" aria-expanded="false">Filters ${chevron}</button>
       <form class="pop filter" id="pop-filter" hidden>${filterFields()}<div class="between"><a href="${url({ location: '', category: '', assigned: '', tech: '' })}">Clear</a><button class="btn primary">Apply filters</button></div></form></div>
@@ -171,7 +171,7 @@ function pageReport(q) {
       ${field({ id: 'spot', label: 'Room or floor (optional)', max: 40, value: draft.spot || '' })}
       ${field({ id: 'description', label: 'Description', type: 'textarea', rows: 4, required: true, max: 500, value: draft.description || '' })}
 </div><div class="side-map">${photoField('photo', 'Photo of the fault (optional)')}
-      ${mapSlot('Tap the exact spot, or pick a building', 'flat')}<p class="spot-line" id="spot-line" hidden><span>The pin is sent with your report.</span> <button type="button" class="link" id="unpin">Remove pin</button></p><div id="similar" role="status"></div></div></div>
+      ${mapSlot('Tap the exact spot, or pick a building')}<p class="spot-line" id="spot-line" hidden><span>The pin is sent with your report.</span> <button type="button" class="link" id="unpin">Remove pin</button></p><div id="similar" role="status"></div></div></div>
       <div class="acts"><span class="hint" id="saved" role="status"></span><button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">Submit report</button></div></form>`,
   mount() {
     const val = id => $('#' + id).value.trim();

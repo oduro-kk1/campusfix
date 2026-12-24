@@ -214,6 +214,8 @@ a.tile:active { transform: translateY(4px); box-shadow: none; }
 .map-bar { display: flex; gap: 8px; margin-bottom: 8px; }
 .seg { display: flex; flex: 1; min-width: 0; padding: 3px; background: #fff; border-radius: 10px; }
 .seg button { flex: 1; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--forest); font-weight: 700; font-size: 15px; }
+.seg button + button { position: relative; margin-left: 11px; }
+.seg button + button::before { content: ""; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 1px; background: #B9C3B4; pointer-events: none; }
 .seg button:hover { background: var(--sage); }
 .seg button[aria-pressed=true] { background: var(--forest); color: #fff; }
 .tool { display: grid; place-items: center; width: 50px; min-height: 50px; flex: none; padding: 0; border: 0; border-radius: 10px; background: #fff; color: var(--forest); }
@@ -335,6 +337,12 @@ button.pin3 { width: 44px; height: 44px; margin: -46px 0 0 -22px; }
 .pin3:is(:hover, :focus-visible) .gname, .pin3:has(.on, .hot) .gname, .tag3 .gname { display: block; }
 .tag3 .gname { top: -26px; left: 0; }
 .shot3 { width: 56px; height: 64px; margin: -64px 0 0 -28px; }
+/* Every building's name while pinning, once close enough to read them */
+.over3:not(.close) .tag3.all { display: none; }
+.tag3.all .gname { padding: 1px 6px; background: #252D28CC; font-size: 12px; }
+.spot3 { pointer-events: auto; cursor: grab; touch-action: none; }
+.spot3.held { cursor: grabbing; }
+.over3 .walker { position: relative; }
 .me3 { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
 .p3:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 0 7px var(--ink); }
 .three .maplibregl-ctrl-group button { width: 44px; height: 44px; }
@@ -447,3 +455,17 @@ dialog:has(.plan) { width: min(680px, calc(100vw - 32px)); max-width: none; }
 .demo > a { display: inline-flex; align-items: center; min-height: 44px; }
 .people + .notice { margin-top: 20px; }
 @media (max-width: 767px) { .agent.shut { flex-wrap: wrap; } .agent.shut p { flex: 1 1 0; } .agent.shut .btn { width: 100%; } }
+
+/* Faint lines between neighbouring tabs and menu items */
+.tabs { gap: 10px; }
+.tabs > i { width: 1px; margin: 9px 0; background: #B9C3B4; }
+:is(.side nav, .pub-nav, .bottom) :is(a, button) { position: relative; }
+:is(.side nav, .pub-nav, .bottom) :is(a, button) + :is(a, button)::before { content: ""; position: absolute; background: #ffffff2e; pointer-events: none; }
+.side nav :is(a, button) + :is(a, button)::before { left: 14px; right: 14px; top: -4px; height: 1px; }
+.pub-nav a + a::before { left: -5px; top: 12px; bottom: 12px; width: 1px; }
+nav.bottom a + a::before { left: 0; top: 14px; bottom: 14px; width: 1px; background: #B9C3B4; }
+@media (max-width: 767px) {
+  .tabs { gap: 13px; background: linear-gradient(#B9C3B4, #B9C3B4) center / 1px calc(100% - 18px) no-repeat, linear-gradient(#B9C3B4, #B9C3B4) center / calc(100% - 18px) 1px no-repeat; }
+  .tabs > i { display: none; }
+}
+@media (min-width: 768px) { .three .maplibregl-ctrl-bottom-right { left: 64px; } }

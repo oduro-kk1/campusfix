@@ -1,4 +1,5 @@
-/* The KNUST map: satellite and street views, exact pins, directions and the campus fence. */
+/* The KNUST map: 3D on satellite or street ground, exact pins, directions and the campus fence.
+   Leaflet draws a flat map instead when a device cannot run 3D. */
 'use strict';
 
 const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min';
@@ -44,11 +45,11 @@ async function checkHere() {
 const maps = (() => {
   const el = document.createElement('div');
   el.className = 'geo';
-  let opts = {}, base = {}, fresh = true, van = null, box = null, view = 'satellite', map = null, loading = null, pins, tiles, me, spotMark, line, route = null, watch = null, fitted = '', turn = 0;
+  let opts = {}, base = {}, fresh = true, van = null, box = null, view = 'satellite', map = null, loading = null, pins, tiles, me, spotMark, line, route = null, watch = null, fitted = '', turn = 0, flat = false;
   const part = s => box && $(s, box);
   const say = text => { const p = part('.map-say'); if (p) p.textContent = text || ''; };
   const kindOf = c => c?.pending ? 'pending' : c?.progress ? 'progress' : c?.resolved ? 'resolved' : 'none';
-  const is3 = () => view === '3d', ready = () => is3() ? c3.ready : !!map;
+  const is3 = () => !flat, ready = () => is3() ? c3.ready : !!map;
   const openAt = c => (c?.pending || 0) + (c?.progress || 0);
 
   function leaflet() {
@@ -89,7 +90,7 @@ const maps = (() => {
     return m;
   };
   function draw() {
-    if (is3()) return c3.ready && c3.draw(opts, { choose: n => { if (!opts.report && (opts.onPick || opts.card)) choose(n); }, showReport, say });
+    if (is3()) return c3.ready && c3.draw(opts, { choose: n => { if (!opts.report && (opts.onPick || opts.card)) choose(n); }, showReport, say, pin: opts.onSpot ? pin : null });
     if (!map) return;
     pins.clearLayers();
     if (!opts.report?.pos) for (const n of Object.keys(PLACES)) {
@@ -121,7 +122,7 @@ const maps = (() => {
     const target = opts.spot || (opts.report && reportPoint(opts.report)) || PLACES[opts.selected], id = target ? target.lat + ',' + target.lng : 'all';
     if (id === fitted || line) return;
     fitted = id;
-    if (is3()) return target ? c3.look(target, 17) : c3.all();
+    if (is3()) return target ? c3.look(target, opts.spot ? 18.5 : 17) : c3.all();
     if (target) map.setView([target.lat, target.lng], opts.spot || opts.report ? 18.5 : 17.5, { animate: false });
     else map.fitBounds(Object.values(PLACES).map(p => [p.lat, p.lng]), { paddingTopLeft: [24, 48], paddingBottomRight: [24, 12], animate: false });
   }
@@ -129,19 +130,22 @@ const maps = (() => {
     if (!box) return;
     view = next;
     const mine = ++turn;
-    if (remember) try { localStorage.setItem(part('[data-view="3d"]') ? 'campusfix.view' : 'campusfix.view.flat', next); } catch { /* not kept */ }
+    if (remember) try { localStorage.setItem('campusfix.view', next); } catch { /* not kept */ }
     $$('[data-view]', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
     fitted = '';
     if (is3()) {
       part('[data-geo]').replaceChildren(c3.el);
       c3.el.classList.toggle('waiting', !c3.ready);
       try { await c3.load(); } catch {
-        if (mine === turn && box) { await show('satellite'); say('The 3D view could not open here, so this is the satellite view.'); }
+        if (mine === turn && box) {
+          flat = true; $$('[data-view]', box).forEach(b => { b.textContent = b.textContent.replace('3D ', ''); });
+          await show(view); say('3D could not open here, so this is a flat map.');
+        }
         return;
       }
       if (mine !== turn || !box) return;
       c3.el.classList.remove('waiting');
-      draw(); fit(); if (route?.data) line_(route.data);
+      c3.ground(view); draw(); fit(); if (route?.data) line_(route.data);
       return;
     }
     part('[data-geo]').replaceChildren(el);
@@ -216,7 +220,7 @@ const maps = (() => {
     if (!ready() || at !== box) return;
     dot(fix);
     if (opts.onSpot && offCampus(fix) > PIN_SLACK) return say(`You are ${dist(offCampus(fix))} outside the campus. Tap the exact spot of the fault inside the yellow line.`);
-    if (opts.onSpot) { pin(fix); map.setView([fix.lat, fix.lng], 18.5); return; }
+    if (opts.onSpot) { pin(fix); is3() ? c3.look(fix, 18.5) : map.setView([fix.lat, fix.lng], 18.5); return; }
     const [n, away] = nearest(fix);
     is3() ? c3.look(fix, 17) : map.setView([fix.lat, fix.lng], 17);
     say(`You are ${dist(away)} from ${n}.`);
@@ -307,18 +311,21 @@ const maps = (() => {
 
   /* ---------- One repair, told on the real map ---------- */
   const STORY = [['pending', 'Leaking tap reported'], ['pending', 'Kwame is on the way'], ['progress', 'Kwame is fixing it'], ['resolved', 'Fixed. Ama has been told.']];
-  const stopVan = () => { clearInterval(van?.timer); van?.group.remove(); van = null; };
+  let storyStep = null;
+  const stopVan = () => { clearInterval(van?.timer); van?.group?.remove(); if (van) { c3.walk(null); c3.line(null); } van = null; };
   function story(step) {
-    if (is3()) return void show('satellite').then(() => story(step));
     const [status, tip] = STORY[step], loc = 'Aboagye Menyeh Complex';
     route = null; clearLine(); stopVan(); setCard('');
     opts = { ...base, counts: { [loc]: { pending: 0, progress: 0, resolved: 0, [status]: 1 } }, selected: loc, tip, reports: [] };
     refresh();
-    if (!map || (step !== 1 && step !== 2)) return;
-    const end = STORY_WALK.length - 1, m = L.marker(STORY_WALK[step === 1 ? 0 : end], { interactive: false, keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: 'gm', html: `<span class="walker">${icon('Other')}</span>`, iconSize: [36, 36], iconAnchor: step === 1 ? [18, 18] : [-14, 30] }) });
-    van = { group: L.featureGroup(step === 1 ? [L.polyline(STORY_WALK, { color: '#fff', weight: 8 }), L.polyline(STORY_WALK, { color: '#2A6FDB', weight: 4 }), m] : [m]).addTo(map) };
+    if (!ready()) { storyStep = step; return; } // told again once the map is up
+    if (step !== 1 && step !== 2) return;
+    const end = STORY_WALK.length - 1, spot = p => ({ lat: p[0], lng: p[1] });
+    const m = is3() ? { setLatLng: p => c3.walk(spot(p)) } : L.marker(STORY_WALK[step === 1 ? 0 : end], { interactive: false, keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: 'gm', html: `<span class="walker">${icon('Other')}</span>`, iconSize: [36, 36], iconAnchor: step === 1 ? [18, 18] : [-14, 30] }) });
+    if (is3()) { van = {}; c3.walk(spot(STORY_WALK[step === 1 ? 0 : end])); if (step === 1) c3.line(STORY_WALK); }
+    else van = { group: L.featureGroup(step === 1 ? [L.polyline(STORY_WALK, { color: '#fff', weight: 8 }), L.polyline(STORY_WALK, { color: '#2A6FDB', weight: 4 }), m] : [m]).addTo(map) };
     if (step !== 1) return;
-    fitted = ''; map.fitBounds(L.latLngBounds(STORY_WALK), { paddingTopLeft: [40, 60], paddingBottomRight: [100, 60], maxZoom: 18, animate: false });
+    fitted = ''; if (!is3()) map.fitBounds(L.latLngBounds(STORY_WALK), { paddingTopLeft: [40, 60], paddingBottomRight: [100, 60], maxZoom: 18, animate: false });
     if (calm.matches) return m.setLatLng(STORY_WALK[end]);
     const legs = STORY_WALK.slice(1).map((p, i) => metres({ lat: p[0], lng: p[1] }, { lat: STORY_WALK[i][0], lng: STORY_WALK[i][1] })), all = legs.reduce((a, b) => a + b, 0), t0 = Date.now();
     van.timer = setInterval(() => {
@@ -348,9 +355,11 @@ const maps = (() => {
       if (!box) return;
       if (route && route.key !== opts.key) route = null;
       clearLine(); me?.remove(); me = null; c3.me(null); fitted = '';
-      let saved; try { saved = localStorage.getItem(part('[data-view="3d"]') ? 'campusfix.view' : 'campusfix.view.flat'); } catch { /* default */ }
+      let saved; try { saved = localStorage.getItem('campusfix.view'); } catch { /* default */ }
+      if (flat) $$('[data-view]', box).forEach(b => { b.textContent = b.textContent.replace('3D ', ''); });
+      storyStep = null;
       blocks(); card();
-      show(part(`[data-view="${saved}"]`) ? saved : part('[data-view]').dataset.view);
+      show(saved === 'street' ? saved : 'satellite').then(() => { if (storyStep !== null && box && ready()) { const s = storyStep; storyStep = null; story(s); } });
     },
     set(options) { opts = { ...options }; base = { ...options }; refresh(); },
     /* Leaving a page: stop following the person and drop full screen. */

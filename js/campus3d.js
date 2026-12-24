@@ -1,6 +1,6 @@
-/* KNUST in 3D: real building outlines raised on the satellite photograph. Drag to move;
+/* KNUST in 3D: real building outlines raised on the satellite photograph or on a street map. Drag to move;
    two fingers (or the right mouse button) turn and tilt. Buildings with faults take the
-   colour of their status. Loaded only when the 3D view is first opened. */
+   colour of their status. Loaded only when a map is first opened. */
 'use strict';
 
 const c3 = (() => {
@@ -10,7 +10,7 @@ const c3 = (() => {
   const names = Object.keys(PLACES), kx = 111320 * Math.cos(CENTRE.lat * Math.PI / 180), ky = 110574;
   const local = p => [(p.lng - CENTRE.lng) * kx, (p.lat - CENTRE.lat) * ky];
   const SUN = [-.55, .35, .76];
-  let map = null, loading = null, hands = {}, opts = {}, tops = {}, pins = [], meAt = null, hotName = '', gl3 = null, born = 0;
+  let map = null, loading = null, hands = {}, opts = {}, tops = {}, pins = [], meAt = null, hotName = '', gl3 = null, born = 0, solve = null, walker = null, dragging = false;
 
   const script = (src, integrity) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no, ...(integrity && { integrity, crossOrigin: 'anonymous' }) })));
   function load() {
@@ -122,6 +122,7 @@ const c3 = (() => {
       const mc = maplibregl.MercatorCoordinate.fromLngLat([CENTRE.lng, CENTRE.lat], 0), s = mc.meterInMercatorCoordinateUnits(), a = args.defaultProjectionData.mainMatrix, m = new Float64Array(16);
       for (let r = 0; r < 4; r++) { m[r] = a[r] * s; m[4 + r] = -a[4 + r] * s; m[8 + r] = a[8 + r] * s; m[12 + r] = a[r] * mc.x + a[4 + r] * mc.y + a[12 + r]; }
       L.matrix = m;
+      solve = m;
       const M = new Float32Array(m), t = calm.matches ? 1 : Math.min(1, (performance.now() - born) / 1400), g = gl3;
       gl.disable(gl.CULL_FACE);
       gl.useProgram(g.Q); gl.bindVertexArray(g.A2); gl.uniformMatrix4fv(gl.getUniformLocation(g.Q, 'm'), false, M); gl.uniform1f(gl.getUniformLocation(g.Q, 'a'), .38 * t);
@@ -149,7 +150,28 @@ const c3 = (() => {
     map?.triggerRepaint();
   }
 
+  /* The campus position under a point on the screen, h metres above the ground. */
+  function under(px, py, h = 0) {
+    const m = solve, X = px / host.clientWidth * 2 - 1, Y = 1 - py / host.clientHeight * 2;
+    const a = m[0] - X * m[3], b = m[4] - X * m[7], c = -((m[8] - X * m[11]) * h + m[12] - X * m[15]);
+    const d = m[1] - Y * m[3], e = m[5] - Y * m[7], f = -((m[9] - Y * m[11]) * h + m[13] - Y * m[15]), k = a * e - b * d;
+    return { lng: CENTRE.lng + (c * e - b * f) / k / kx, lat: CENTRE.lat + (a * f - c * d) / k / ky };
+  }
+
   /* ---------- Map ---------- */
+  /* Street ground, drawn from OpenStreetMap data. Hidden until it is chosen. */
+  const road = (id, kinds, colour, wide, extra) => ({ id: 'st-' + id, type: 'line', source: 'streets', 'source-layer': 'transportation', filter: ['match', ['get', 'class'], kinds, true, false],
+    layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': colour, 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 13, wide / 9, 19, wide], ...extra } });
+  const area = (id, src, colour, filter) => ({ id: 'st-' + id, type: 'fill', source: 'streets', 'source-layer': src, ...(filter && { filter }), layout: { visibility: 'none' }, paint: { 'fill-color': colour } });
+  const BIG = ['motorway', 'trunk', 'primary'], MID = ['secondary', 'tertiary'], SMALL = ['minor', 'service'], FOOT = ['path', 'pedestrian', 'track'];
+  const STREETS = [
+    { id: 'st-land', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#EEF0E8' } },
+    area('green', 'landcover', '#CFE3BF'), area('park', 'park', '#CFE3BF'), area('pitch', 'landuse', '#B9D8A8', ['match', ['get', 'class'], ['pitch', 'stadium', 'playground'], true, false]), area('water', 'water', '#A9CFE4'),
+    { ...road('stream', ['stream', 'river', 'canal', 'drain'], '#A9CFE4', 8), 'source-layer': 'waterway' },
+    road('small-case', SMALL, '#BFC5BA', 30), road('mid-case', MID, '#C9A968', 46), road('big-case', BIG, '#C98B45', 58),
+    road('foot', FOOT, '#A98F6A', 7, { 'line-dasharray': [2, 1.5] }), road('small', SMALL, '#FFFFFF', 24), road('mid', MID, '#FFE9B0', 38), road('big', BIG, '#FFCB80', 50),
+  ];
+  const NAMES = { id: 'st-names', type: 'symbol', source: 'streets', 'source-layer': 'transportation_name', minzoom: 14, layout: { visibility: 'none', 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 13 }, paint: { 'text-color': '#2F3A33', 'text-halo-color': '#fff', 'text-halo-width': 2 } };
   function build() {
     const line = c => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } });
     const ring = BOUNDARY.map(([a, b]) => [b, a]), far = [[-1.9, 6.4], [-1.9, 7], [-1.2, 7], [-1.2, 6.4], [-1.9, 6.4]];
@@ -158,17 +180,20 @@ const c3 = (() => {
     map = new maplibregl.Map({
       container: host, center: [CENTRE.lng, CENTRE.lat], zoom: 14.8, pitch: 58, bearing: -28, minZoom: 13, maxZoom: 19.5, maxPitch: 72, scrollZoom: false, attributionControl: false,
       maxBounds: [[-1.612, 6.645], [-1.515, 6.712]], canvasContextAttributes: { antialias: true },
-      style: { version: 8, sources: {
+      style: { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: {
+        streets: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, OpenMapTiles, OpenFreeMap' },
         photo: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI('World_Imagery')], attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics. Buildings &copy; OpenStreetMap, OpenFreeMap' },
         out: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [far, ring] } } },
         edge: { type: 'geojson', data: line(ring) }, route: { type: 'geojson', data: line([]) }, picks: { type: 'geojson', data: picks },
       }, layers: [
         { id: 'ground', type: 'background', paint: { 'background-color': '#8DA07E' } },
         { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-saturation': .12, 'raster-brightness-min': .06 } },
+        ...STREETS,
         { id: 'out', type: 'fill', source: 'out', paint: { 'fill-color': '#10201a', 'fill-opacity': .5 } },
         { id: 'edge', type: 'line', source: 'edge', paint: { 'line-color': '#FFC83D', 'line-width': 3 } },
         { id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } },
         { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2A6FDB', 'line-width': 6 } },
+        NAMES,
         { id: 'picks', type: 'fill-extrusion', source: 'picks', paint: { 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0 } },
       ] },
     });
@@ -180,6 +205,7 @@ const c3 = (() => {
       map.scrollZoom.enable();
       const r = matchMedia('(pointer: coarse)').matches ? 12 : 2, { x, y } = e.point;
       const hit = map.queryRenderedFeatures([x, y], { layers: ['picks'] })[0], near = map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: ['picks'] }).find(f => f.properties.name >= 0);
+      if (hands.pin) return hands.pin(under(x, y, hit ? hit.properties.h - 2 : 0));
       const f = hit?.properties.name >= 0 ? hit : near;
       if (f) return hands.choose?.(names[f.properties.name]);
       if (hit) return hands.say?.('That building has no name on the map yet.');
@@ -191,6 +217,8 @@ const c3 = (() => {
     let wait = 0;
     map.on('mousemove', e => { if (wait || map.isMoving()) return; wait = requestAnimationFrame(() => { wait = 0; const f = map.queryRenderedFeatures(e.point, { layers: ['picks'] })[0]; hot(f?.properties.name >= 0 ? names[f.properties.name] : '', true); }); });
     map.on('mouseout', () => hot('', true));
+    map.on('zoom', () => over.classList.toggle('close', map.getZoom() >= 17));
+    map.getCanvas().addEventListener('keydown', e => { if (e.key === 'Enter' && hands.pin) { e.preventDefault(); const c = map.getCenter(); hands.pin({ lat: c.lat, lng: c.lng }); } });
     return new Promise((ok, no) => {
       const late = setTimeout(() => no(new Error('slow')), 20000);
       map.once('style.load', () => { try { born = performance.now(); map.addLayer(layer()); clearTimeout(late); ok(); } catch (e) { clearTimeout(late); no(e); } });
@@ -207,7 +235,19 @@ const c3 = (() => {
       if (show) { node.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; node.style.zIndex = node.dataset.up || Math.round(sy); }
     }
   }
-  const pinHtml = n => { const c = opts.counts?.[n], k = c?.pending ? 'pending' : c?.progress ? 'progress' : c?.resolved ? 'resolved' : 'none', o = (c?.pending || 0) + (c?.progress || 0); return [`<span class="gpin ${k} ${n === opts.selected ? 'on' : ''}" data-g="${esc(n)}"><b>${o || (k === 'resolved' ? '✓' : '')}</b></span><span class="gname">${esc(n)}</span>`, `${n}: ${o ? plural(o, 'open fault') : 'no open faults'}`]; };
+  /* The pin for the exact spot can be dragged; the buttons and map clicks do the same without dragging. */
+  function dragSpot(node) {
+    node.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); node.setPointerCapture(e.pointerId); dragging = true; node.classList.add('held');
+      const item = pins.find(p => p.node === node), box = host.getBoundingClientRect(), tip = item.at, b0 = { x: e.clientX, y: e.clientY };
+      const m = solve, w = m[3] * tip[0] + m[7] * tip[1] + m[15], from = [((m[0] * tip[0] + m[4] * tip[1] + m[12]) / w * .5 + .5) * box.width, (.5 - (m[1] * tip[0] + m[5] * tip[1] + m[13]) / w * .5) * box.height];
+      let at = null;
+      const move = v => { at = under(from[0] + v.clientX - b0.x, from[1] + v.clientY - b0.y); item.at = [...local(at), 0]; map.triggerRepaint(); };
+      const end = v => { node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', end); node.removeEventListener('pointercancel', end); dragging = false; node.classList.remove('held'); at && v.type === 'pointerup' ? hands.pin?.(at) : drawPins(); };
+      node.addEventListener('pointermove', move); node.addEventListener('pointerup', end); node.addEventListener('pointercancel', end);
+    });
+  }
+  const pinHtml = n => { const c = opts.counts?.[n], k = c?.pending ? 'pending' : c?.progress ? 'progress' : c?.resolved ? 'resolved' : 'none', o = (c?.pending || 0) + (c?.progress || 0); return [`<span class="gpin ${k} ${n === opts.selected ? 'on' : ''}" data-g="${esc(n)}"><b>${o || (k === 'resolved' ? '✓' : '')}</b></span><span class="gname">${esc(opts.tip && n === opts.selected ? opts.tip : n)}</span>`, `${n}: ${o ? plural(o, 'open fault') : 'no open faults'}`]; };
   function add(cls, html, at, label, onclick, up) {
     const node = document.createElement(onclick ? 'button' : 'div');
     if (onclick) { node.type = 'button'; node.setAttribute('aria-label', label); node.onclick = onclick; }
@@ -215,17 +255,21 @@ const c3 = (() => {
     over.append(node); pins.push({ node, at });
   }
   function drawPins() {
+    if (dragging) return;
     pins = []; over.replaceChildren();
+    if (opts.onSpot) for (const n of names) if (n !== opts.selected && n !== hotName) add('tag3 all', `<span class="gname">${esc(n)}</span>`, tops[n], '', null, 1);
     if (!opts.report?.pos) for (const n of names) if (opts.counts?.[n] || n === opts.selected) { const [h, l] = pinHtml(n); add('pin3', h, tops[n], l, opts.report ? null : () => hands.choose(n), n === opts.selected ? 5000 : 0); }
     for (const r of opts.reports || []) if (r.pos) add('shot3', `<span class="shot ${r.status}">${r.photo ? `<img src="${esc(r.photo.data)}" alt="">` : icon(r.category)}</span>`, [...local(r.pos), 5], `${r.title}, exact spot`, opts.report ? null : () => hands.showReport(r), 6000);
+    if (opts.onSpot && opts.spot) { const img = opts.photo?.(); add('shot3 spot3', `<span class="shot spot">${img ? `<img src="${esc(img.data)}" alt="">` : icon('Other')}</span>`, [...local(opts.spot), 0], '', null, 9000); dragSpot(pins.at(-1).node); }
+    if (walker) add('me3', `<span class="walker">${icon('Other')}</span>`, [...local(walker), 1], '', null, 8500);
     if (meAt) add('me3', '<span class="me"></span>', [...local(meAt), 1], '', null, 7000);
     if (hotName && !opts.counts?.[hotName] && hotName !== opts.selected) add('tag3', `<span class="gname">${esc(hotName)}</span>`, tops[hotName], '', null, 8000);
     map?.triggerRepaint();
   }
   /* own: the pointer is on the model itself, so reports beside it light up too. */
   function hot(n = '', own) {
-    if (n === hotName || !gl3) return;
-    hotName = n; map.getCanvas().style.cursor = n && !opts.report ? 'pointer' : '';
+    if (n === hotName || !gl3 || dragging) return;
+    hotName = n; map.getCanvas().style.cursor = opts.onSpot ? 'crosshair' : n && !opts.report ? 'pointer' : '';
     if (own) $$('[data-loc]').forEach(r => r.classList.toggle('hot', r.dataset.loc === n));
     paint(); drawPins();
     $$('.gpin', over).forEach(p => p.classList.toggle('hot', p.dataset.g === n));
@@ -235,8 +279,17 @@ const c3 = (() => {
 
   return {
     el, load, hot, get ready() { return !!gl3; }, get map() { return map; },
-    draw(o, h) { opts = o; hands = h; paint(); drawPins(); },
-    look(p, zoom) { map.easeTo({ center: [p.lng, p.lat], zoom, pitch: 60, ...ease() }); },
+    draw(o, h) { opts = o; hands = h; map.getCanvas().style.cursor = o.onSpot ? 'crosshair' : ''; paint(); drawPins(); },
+    /* Which ground the buildings stand on: 'satellite' or 'street'. */
+    ground(kind) {
+      const street = kind === 'street', show = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      show('photo', !street); show('ground', !street); [...STREETS, NAMES].forEach(l => show(l.id, street));
+      map.setPaintProperty('out', 'fill-opacity', street ? .28 : .5); map.setPaintProperty('edge', 'line-color', street ? '#C27A00' : '#FFC83D');
+      el.classList.toggle('street', street);
+    },
+    walk(p) { walker = p; if (gl3) drawPins(); },
+    /* Lower tilt while pinning, so walls hide less of the ground. */
+    look(p, zoom) { map.easeTo({ center: [p.lng, p.lat], zoom, pitch: opts.onSpot ? 35 : 60, ...ease() }); },
     /* Frame the buildings that have faults, close enough to see their shapes. */
     all() {
       const here = Object.keys(opts.counts || {}).filter(n => PLACES[n]), list = here.length ? here : names, view = { pitch: 54, bearing: 24 };
