@@ -412,3 +412,22 @@ dialog:has(.plan) { width: min(680px, calc(100vw - 32px)); max-width: none; }
 @keyframes runout { to { transform: scaleX(0); } }
 @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 @keyframes slide-in { from { transform: translateY(14px); } }
+
+/* Staff accounts */
+.tally { display: inline-grid; place-items: center; min-width: 28px; height: 26px; margin-left: 4px; padding: 0 8px; border-radius: 13px; background: var(--sage); color: var(--forest); font-size: 15px; vertical-align: 2px; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.person { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-content: space-between; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.person .mark { background: var(--forest); color: #fff; font-weight: 900; }
+.person .who { display: grid; justify-items: start; gap: 2px; }
+.person .who strong { font-size: 18px; }
+.person .trade { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 4px; padding: 2px 10px 2px 6px; border-radius: 8px; background: var(--sage); color: var(--forest); font-size: 14px; font-weight: 700; }
+.person .trade svg { width: 20px; height: 20px; }
+.person .mail, .person small { max-width: 100%; color: var(--muted); font-size: 14px; }
+.person small a { display: inline-block; padding: 12px 0; font-weight: 700; }
+.person-acts { grid-column: 1 / -1; display: flex; gap: 10px; }
+.person-acts .btn { flex: 1; }
+.person.off { background: var(--off); }
+.person.off .mark { background: #6B746D; }
+.staff-note { margin-top: 28px; }
+@media (prefers-reduced-motion: no-preference) { .person.fresh { animation: fresh 1.6s ease-out; } }
+@keyframes fresh { from { background: #FFE9C4; border-color: var(--amber); } }

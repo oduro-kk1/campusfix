@@ -97,7 +97,7 @@ function pageLogin(q) {
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Log in</button></form>
     <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`,
     `<div class="demo"><h2>Demo accounts</h2><p>Choose one to fill in the form.</p>${demo.map(([id, r]) =>
-      `<button type="button" class="btn" data-demo="${id}">${r}<span>${userById(id).name}</span></button>`).join('')}</div>`);
+      `<button type="button" class="btn" data-demo="${id}">${r}<span>${esc(userById(id).name)}</span></button>`).join('')}</div>`);
   page.mount = () => {
     liveRules(rules); showPasswords();
     $$('[data-demo]').forEach(b => b.onclick = () => {
@@ -111,6 +111,7 @@ function pageLogin(q) {
       const email = $('#email').value.trim().toLowerCase(), pw = $('#password').value;
       try {
         const u = await busy($('#login .primary'), 'Logging in…', () => request(() => db.users.find(x => x.email === email && x.password === pw)));
+        if (u?.off) return $('#form-err').textContent = 'This account has been deactivated. Ask a CampusFix administrator to turn it back on.';
         if (u) return goAfterLogin(u, q.get('next'), q.get('loc'));
         setError('password', 'Incorrect email or password.'); $('#password').select();
       } catch (x) { $('#form-err').textContent = failText(x); }
@@ -129,7 +130,7 @@ function pageSignup() {
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. This is a demonstration, so do not reuse a real password.' })}
     <label class="check"><input type="checkbox" data-show="password"> Show password</label>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Create account</button></form>
-    <p>Already have an account? <a href="#/login">Log in</a></p>`);
+    <p>Already have an account? <a href="#/login">Log in</a></p><p class="hint">Technicians and administrators do not sign up here. An administrator creates their accounts.</p>`);
   page.mount = () => {
     liveRules(rules); showPasswords();
     submit('#signup', rules, 'Creating account…', f => {
@@ -169,7 +170,7 @@ const HEURISTICS = [
 ];
 const HCI = [
   ['Fitts’s law', 'Buttons and links in menus are at least 44 pixels tall, and a whole report row can be clicked.'],
-  ['Hick’s law', 'Each role sees at most five main menu items, and each screen has one main action.'],
+  ['Hick’s law', 'Each role sees at most six main menu items, and each screen has one main action.'],
   ['Gestalt grouping', 'Related details share a card; space and dividers separate the rest.'],
   ['Feedback and mapping', 'Every action gives a visible response, and the tracker runs left to right in the order work happens.'],
   ['Accessibility', 'Full keyboard use, visible focus, labels for screen readers, status never shown by colour alone, the map works by touch and from the keyboard, every reported building also has its own button, and reduced motion is respected.'],

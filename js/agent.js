@@ -56,7 +56,8 @@ function makePlan(reports) {
 function suggestions(f) {
   const out = [];
   if (f.danger.length) { const r = f.danger[0]; out.push(['alert', `Check ${reportLink(r)} first`, `It mentions “${esc((r.title + ' ' + r.description).match(DANGER)[0].toLowerCase())}”, so it may be unsafe. Reported ${age(r)} ago at ${esc(r.location)}.`, `<a class="btn" href="#/app/reports/${r.id}">Open report</a>`]); }
-  if (f.free.length) out.push(['plan', `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician`, `The oldest has waited ${age(f.free[0])}. I matched each one by trade and workload.`, '<button type="button" class="btn go" data-agent="plan">Review my plan</button>']);
+  if (f.free.length && !technicians().length) out.push(['plan', 'There are no active technicians', `${plural(f.free.length, 'report')} cannot be assigned until you add one.`, '<a class="btn go" href="#/app/staff">Add a technician</a>']);
+  else if (f.free.length) out.push(['plan', `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician`, `The oldest has waited ${age(f.free[0])}. I matched each one by trade and workload.`, '<button type="button" class="btn go" data-agent="plan">Review my plan</button>']);
   if (f.slow.length) out.push(['clock', `${plural(f.slow.length, 'assigned job')} ${f.slow.length === 1 ? 'has' : 'have'} not been started`, `Given to ${esc(andList([...new Set(f.slow.map(r => first(userById(r.tech))))]))} at least a week ago.`, '<button type="button" class="btn" data-agent="remind">Send reminders</button>']);
   const groups = Object.values(Object.groupBy ? Object.groupBy(f.open, r => r.location + '|' + r.category) : f.open.reduce((g, r) => ((g[r.location + '|' + r.category] ??= []).push(r), g), {})).filter(g => g.length > 1 && ['Plumbing', 'Electrical'].includes(g[0].category)).sort((a, b) => b.length - a.length)[0];
   if (groups) out.push(['link', `Possible shared cause at ${esc(groups[0].location)}`, `${plural(groups.length, groups[0].category.toLowerCase() + ' fault')} open there: ${andList(groups.map(reportLink))}. One visit might settle ${groups.length === 2 ? 'both' : 'all of them'}.`, `<a class="btn" href="#/app/reports?location=${encodeURIComponent(groups[0].location)}&category=${groups[0].category}">See them</a>`]);
@@ -110,11 +111,11 @@ function answer(text) {
   const num = q.match(/\b(?:cf-?)?0?(\d{3,4})\b/), byId = num && db.reports.find(r => +r.id.slice(3) === +num[1]);
   if (byId) return `${where(byId)} is ${STATUS[byId.status].toLowerCase()}. ${byId.tech ? `${esc(userById(byId.tech).name)} has it.` : 'Nobody is assigned yet.'} It was reported ${age(byId)} ago.`;
   const full = Object.keys(PLACES).some(p => q.includes(p.toLowerCase()));
-  const tech = !full && technicians().find(t => new RegExp(`\\b${first(t).toLowerCase()}\\b`).test(q));
+  const tech = !full && technicians().find(t => q.match(/[\p{L}\p{N}'’-]+/gu)?.includes(first(t).toLowerCase()));
   if (tech) { const rs = oldestFirst(f.given.filter(r => r.tech === tech.id)), go = rs.filter(r => r.status === 'progress').length;
     return rs.length ? `${esc(tech.name)} (${tech.trade}) has ${plural(rs.length, 'open job')}: ${go} in progress and ${rs.length - go} not started. The oldest is ${where(rs[0])}.` : `${esc(tech.name)} (${tech.trade}) has no open jobs.`; }
   if (has(/unassigned|not assigned|no technician|without a technician|nobody/)) return f.free.length ? `${plural(f.free.length, 'report')} ${hasHave(f.free.length)} no technician: ${some(f.free, 5)}.` : 'Every open report has a technician.';
-  if (has(/lightest|workload|least|who is free|who's free|available|busiest|busy/)) { const t = technicians().map(x => [x, loadOf(x.id)]).sort((a, b) => a[1] - b[1]);
+  if (has(/lightest|workload|least|who is free|who's free|available|busiest|busy/)) { if (!technicians().length) return 'There are no active technicians.'; const t = technicians().map(x => [x, loadOf(x.id)]).sort((a, b) => a[1] - b[1]);
     return `${esc(t[0][0].name)} (${t[0][0].trade}) has the lightest load with ${plural(t[0][1], 'open job')}. ${esc(t.at(-1)[0].name)} has the most with ${t.at(-1)[1]}.`; }
   if (has(/longest|oldest|overdue|late|waiting|waited/)) { const w = oldestFirst([...f.free, ...f.idle]); return w.length ? `${where(w[0])} has waited longest: ${age(w[0])} with no work started.${w[1] ? ` Next is ${where(w[1])}, at ${age(w[1])}.` : ''}` : 'Nothing is waiting. Work has started on every open report.'; }
   if (has(/urgent|danger|unsafe|safety|priority/)) return f.danger.length ? `These may be unsafe, judging by their wording: ${some(f.danger, 5)}. I only look for words such as “wires” or “burst”, so read the others too.` : 'No open report uses words that suggest danger. I only check the wording, so it is still worth reading them.';
@@ -152,7 +153,7 @@ const afterAgent = (message, undo) => { render(true); $('#agent-title')?.focus({
 
 async function reviewPlan() {
   loadDb();
-  const plan = makePlan(facts().free);
+  const plan = technicians().length ? makePlan(facts().free) : [];
   if (!plan.length) return render(true);
   let undo, done;
   const res = await dialog({ title: 'Assign technicians', confirm: 'Approve plan', busyLabel: 'Assigning…',

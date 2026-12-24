@@ -3,7 +3,7 @@
 
 const NAV = {
   reporter: [['overview', 'Overview'], ['report', 'Report an issue'], ['reports', 'My reports'], ['notifications', 'Notifications'], ['help', 'Help']],
-  admin: [['overview', 'Overview'], ['reports', 'Reports'], ['assignments', 'Assignments'], ['analytics', 'Analytics'], ['notifications', 'Notifications']],
+  admin: [['overview', 'Overview'], ['reports', 'Reports'], ['assignments', 'Assignments'], ['analytics', 'Analytics'], ['staff', 'Staff accounts'], ['notifications', 'Notifications']],
   technician: [['overview', 'Overview'], ['tasks', 'My tasks'], ['notifications', 'Notifications'], ['help', 'Help']],
 };
 const homeList = () => session.user.role === 'technician' ? 'tasks' : 'reports';
@@ -280,6 +280,7 @@ function pageDetail(id, base) {
     const on = (sel, fn) => $(sel)?.addEventListener('click', fn);
     const finish = (message, undo) => { render(true); $('.page-head .badge')?.classList.add('stamped'); toast(message, undo && (() => { undo(); render(true); toast('Change undone.'); })); };
     on('#assign', async () => {
+      if (!technicians().length) { await dialog({ title: 'No active technicians', body: '<p>Add a technician on the <a href="#/app/staff">Staff accounts</a> page, then assign this report.</p>', cancel: 'Close' }); return; }
       const load = t => db.reports.filter(x => x.tech === t.id && x.status !== 'resolved').length;
       const fits = t => t.trade === r.category;
       const opts = technicians().sort((a, b) => fits(b) - fits(a)).map(t => [t.id, `<strong>${esc(t.name)}</strong><small>${t.trade}${t.id === r.tech ? ', current' : fits(t) ? ', best match' : ''}</small><small class="load"><i style="width:${Math.min(100, load(t) * 12)}%"></i>${plural(load(t), 'open task')}</small>`, t.id === r.tech]);
@@ -294,9 +295,10 @@ function pageDetail(id, base) {
     });
     on('#status', async () => {
       let undo, label;
+      const held = r.tech && !userById(r.tech).off;
       const res = await dialog({ title: 'Update report status', confirm: 'Save status',
-        body: cards({ id: 'new-status', label: 'Status', cls: 'three', hint: r.tech ? 'The reporter will be notified.' : 'Assign a technician before moving this report forward.',
-          options: Object.entries(STATUS).map(([k, v]) => [k, `<i class="dot ${k}"></i>${v}${k === r.status ? '<small>Current</small>' : ''}`, k === r.status || (!r.tech && k !== 'pending')]) }),
+        body: cards({ id: 'new-status', label: 'Status', cls: 'three', hint: held ? 'The reporter will be notified.' : 'Assign a technician before moving this report forward.',
+          options: Object.entries(STATUS).map(([k, v]) => [k, `<i class="dot ${k}"></i>${v}${k === r.status ? '<small>Current</small>' : ''}`, k === r.status || (!held && k !== 'pending')]) }),
         onConfirm: async send => {
           if (!checkForm({ 'new-status': rule.required('Select a status.') })) return false;
           const s = $('#new-status').value; label = STATUS[s]; undo = await send(() => setStatus(id, s));

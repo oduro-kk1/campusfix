@@ -87,7 +87,7 @@ loadDb();
 
 /* The session is per tab, so two roles can be open side by side. */
 const session = {
-  get user() { return db.users.find(u => u.id === sessionStorage.getItem('campusfix.user')) || null; },
+  get user() { return db.users.find(u => u.id === sessionStorage.getItem('campusfix.user') && !u.off) || null; },
   set(id) { ['since', 'brief'].forEach(k => sessionStorage.removeItem('campusfix.' + k)); id ? sessionStorage.setItem('campusfix.user', id) : sessionStorage.removeItem('campusfix.user'); },
 };
 
@@ -114,7 +114,7 @@ function request(work) {
 
 const userById = id => db.users.find(u => u.id === id);
 const reportById = id => db.reports.find(r => r.id === id);
-const technicians = () => db.users.filter(u => u.role === 'technician');
+const technicians = () => db.users.filter(u => u.role === 'technician' && !u.off);
 const fullLocation = r => r.location + (r.spot ? ', ' + r.spot : '');
 const myNotifications = () => db.notifications.filter(n => n.to === session.user.id).sort((a, b) => b.at - a.at);
 const unreadCount = () => myNotifications().filter(n => !n.read).length;
@@ -127,7 +127,7 @@ function notify(to, title, text, report) {
   if (!to) return;
   db.notifications.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), to, title, text, report, at: Date.now(), read: false });
 }
-const notifyAdmins = (...a) => db.users.filter(u => u.role === 'admin' && u.id !== session.user.id).forEach(u => notify(u.id, ...a));
+const notifyAdmins = (...a) => db.users.filter(u => u.role === 'admin' && !u.off && u.id !== session.user.id).forEach(u => notify(u.id, ...a));
 
 function createReport(data) {
   if (!here.ok) throw new Error('away');
@@ -162,6 +162,7 @@ function changeReport(id, change) {
   };
 }
 function assignReport(id, techId) {
+  if (!userById(techId) || userById(techId).off) throw new Error('That technician’s account is no longer active. Choose someone else.');
   return changeReport(id, r => {
     const previous = r.tech;
     r.tech = techId;
@@ -175,6 +176,7 @@ function setStatus(id, status, extra = {}) {
   const texts = { pending: 'Returned to pending', progress: 'Work started', resolved: 'Repair completed' };
   return changeReport(id, r => {
     r.status = status;
+    if (status !== 'resolved' && userById(r.tech)?.off) r.tech = null; // reopened after its technician left
     r.activity.push({ type: STATUS[status], text: texts[status], note: extra.note, photo: extra.photo, at: Date.now() });
     const line = status === 'resolved' ? `${id} has been resolved.` : `${id} is now ${STATUS[status].toLowerCase()}.`;
     const title = status === 'resolved' ? 'Report resolved' : 'Report updated';

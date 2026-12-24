@@ -5,7 +5,7 @@ const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: 
 const APP = {
   overview: [pageOverview], help: [pageAppHelp], notifications: [pageNotifications], settings: [pageSettings],
   report: [pageReport, 'reporter'], reports: [q => pageList(q, 'reports'), 'reporter', 'admin'],
-  assignments: [q => pageList(q, 'assignments'), 'admin'], analytics: [pageAnalytics, 'admin'], tasks: [q => pageList(q, 'tasks'), 'technician'],
+  assignments: [q => pageList(q, 'assignments'), 'admin'], analytics: [pageAnalytics, 'admin'], staff: [pageStaff, 'admin'], tasks: [q => pageList(q, 'tasks'), 'technician'],
 };
 let keepFocus = null, started = false, lastPath = null, listUrl = {};
 const lastList = base => listUrl[session.user.id + base] || '#/app/' + base;
