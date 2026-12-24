@@ -1,7 +1,7 @@
 /* Routing, page chrome, keyboard shortcuts and cross-tab updates. */
 'use strict';
 
-const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, confirm: pageConfirm, 'demo-inbox': pageInbox, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
+const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, terms: pageTerms, confirm: pageConfirm, 'demo-inbox': pageInbox, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
 const APP = {
   overview: [pageOverview], help: [pageAppHelp], notifications: [pageNotifications], settings: [pageSettings],
   report: [pageReport, 'reporter'], reports: [q => pageList(q, 'reports'), 'reporter', 'admin'],
@@ -86,7 +86,7 @@ document.addEventListener('click', e => {
   if (a === 'logout') logout();
   if (a === 'read-all') readAll();
   if (a === 'shortcuts') showShortcuts();
-  if (a === 'reconnect') { net.simulate(false); drawBanner(); const s = $('[data-switch="offline"]'); if (s) { s.setAttribute('aria-checked', false); s.lastChild.textContent = 'Off'; } toast('Connection restored.'); }
+  if (a === 'reconnect') { net.simulate(false); drawBanner(); const s = $('[data-switch="offline"]'); if (s) { s.setAttribute('aria-checked', false); $('b', s).textContent = 'Off'; } toast('Connection restored.'); }
 });
 document.addEventListener('keydown', e => {
   if ($('dialog[open]')) return;

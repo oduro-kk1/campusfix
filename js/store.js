@@ -60,13 +60,16 @@ function seed() {
     [261, 'Shower will not shut off', P, 'Hale and Hearty Sports Facility', 'changing room', 'resolved', 'kofi', 'kwame', 25, 'The end shower runs even when turned off.'],
     [260, 'Cupboard door hanging off', F, 'Aboagye Menyeh Complex', 'lab 2', 'progress', 'akosua', 'kojo', 27, 'The top hinge has come away from the frame.'],
   ];
-  const reports = rows.map(([n, title, category, location, spot, status, reporter, tech, ago, description]) => {
+  rows.push(
+    [282, 'Street light is off', E, OUTDOORS, 'left side of the road', 'pending', 'kofi', null, 3, 'The lamp has not come on for three nights, so this part of the road is very dark.', { thing: 'Street light', near: 'Obesse-Jecty Block', pos: { lat: 6.67509, lng: -1.56925 } }],
+    [259, 'Lovers’ bench has a broken seat', F, OUTDOORS, 'under the trees', 'progress', 'akosua', 'kojo', 6, 'Two of the wooden slats on the seat have snapped and a nail is sticking out.', { thing: 'Lovers’ bench', near: 'University Administration Building', pos: { lat: 6.67498, lng: -1.57125 } }]);
+  const reports = rows.map(([n, title, category, location, spot, status, reporter, tech, ago, description, more]) => {
     const t = now - ago * DAY;
     const activity = [{ type: 'Pending', text: 'Report received', at: t }];
     if (tech) activity.push({ type: 'Assigned', text: 'Technician notified', at: t + 5 * HOUR });
     if (status !== 'pending') activity.push({ type: 'In progress', text: 'Work started', at: t + 9 * HOUR });
     if (status === 'resolved') activity.push({ type: 'Resolved', text: 'Repair completed', at: t + 30 * HOUR });
-    return { id: 'CF-0' + n, title, category, location, spot, description, status, reporter, tech, at: t, activity, photo: null };
+    return { id: 'CF-0' + n, title, category, location, spot, description, status, reporter, tech, at: t, activity, photo: null, ...more };
   });
   let n = 0;
   const note = (to, title, text, report, ago, read) => ({ id: 'seed' + n++, to, title, text, report, at: now - ago * HOUR, read });
@@ -88,6 +91,7 @@ let db;
 function loadDb() {
   try { db = JSON.parse(localStorage.getItem(DB_KEY)); } catch { db = null; }
   if (!db || !db.reports) { db = seed(); saveDb(); }
+  db.users.forEach(u => { if (['ama', 'kofi', 'akosua', 'admin', 'kwame', 'efua', 'kojo'].includes(u.id)) u.terms ||= 1; }); // sample people
   db.pending ||= []; db.mail ||= [];
   db.users.forEach(u => { if (['kwame', 'efua', 'kojo'].includes(u.id) && u.email === u.id + '@example.edu') u.email = personalEmail(u.name); }); // sample technicians saved before this rule
   db.users.forEach(u => { if (u.role !== 'reporter' && !u.username) u.username = usernameFor(u.name); });
@@ -129,7 +133,9 @@ function request(work) {
 const userById = id => db.users.find(u => u.id === id);
 const reportById = id => db.reports.find(r => r.id === id);
 const technicians = () => db.users.filter(u => u.role === 'technician' && !u.off);
-const fullLocation = r => r.location + (r.spot ? ', ' + r.spot : '');
+/* Outdoor faults are named by the thing and the building closest to the pin. */
+const placeName = r => r.location === OUTDOORS ? `${r.thing} near ${r.near}` : r.location;
+const fullLocation = r => placeName(r) + (r.spot ? ', ' + r.spot : '');
 const myNotifications = () => db.notifications.filter(n => n.to === session.user.id).sort((a, b) => b.at - a.at);
 const unreadCount = () => myNotifications().filter(n => !n.read).length;
 
@@ -145,7 +151,8 @@ const notifyAdmins = (...a) => db.users.filter(u => u.role === 'admin' && !u.off
 
 function createReport(data) {
   if (!here.ok) throw new Error('away');
-  if (data.pos ? offCampus(data.pos) > PIN_SLACK : !PLACES[data.location]) throw new Error('outside');
+  if (data.pos ? offCampus(data.pos) > PIN_SLACK : !PLACES[data.location]) throw new Error('That spot is outside KNUST. Pin a place inside the campus.');
+  if (data.location === OUTDOORS && !(data.thing && data.near)) throw new Error('Say what needs fixing outdoors.');
   const before = JSON.stringify(db);
   const id = 'CF-' + String(db.next++).padStart(4, '0');
   db.reports.push({ id, ...data, status: 'pending', reporter: session.user.id, tech: null, at: Date.now(),
@@ -188,6 +195,7 @@ function assignReport(id, techId) {
 }
 function setStatus(id, status, extra = {}) {
   const texts = { pending: 'Returned to pending', progress: 'Work started', resolved: 'Repair completed' };
+  if (status === 'resolved' && session.user.role === 'technician' && !extra.photo) throw new Error('Take a photo of the finished repair first.');
   return changeReport(id, r => {
     r.status = status;
     if (status !== 'resolved' && userById(r.tech)?.off) r.tech = null; // reopened after its technician left

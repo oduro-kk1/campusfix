@@ -91,17 +91,18 @@ function photoField(id, label) {
     <p class="error" id="${id}-err" role="alert"></p></div>`;
 }
 /* Returns an object whose .value is the chosen photo: { name, size, data } or null. */
-function mountPhoto(id, onChange = () => {}) {
+function mountPhoto(id, onChange = () => {}, cameraOnly) {
   const input = document.getElementById(id), box = document.getElementById(id + '-box'), err = document.getElementById(id + '-err');
   const camera = document.getElementById(id + '-cam'), state = { value: null };
   const draw = () => {
     box.innerHTML = state.value
       ? `<img src="${state.value.data}" alt="Preview of ${esc(state.value.name)}"><div><strong>${esc(state.value.name)}</strong> / ${state.value.size}<br><button type="button" class="link" data-remove>Remove photo</button></div>`
-      : `<button type="button" class="choose shoot" aria-describedby="${id}-label"><strong>${SVG('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.500"/>')} Take a photo</strong><span>Opens your camera</span></button>
-        <button type="button" class="choose file" aria-describedby="${id}-label"><strong>+ Choose photo</strong><span>JPG or PNG, up to 10 MB</span></button>`;
+      : `<button type="button" class="choose shoot" aria-describedby="${id}-label"><strong>${SVG('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.500"/>')} Take a photo</strong><span>${cameraOnly ? 'Opens the camera on a phone' : 'Opens your camera'}</span></button>${cameraOnly ? '' : `
+        <button type="button" class="choose file" aria-describedby="${id}-label"><strong>+ Choose photo</strong><span>JPG or PNG, up to 10 MB</span></button>`}`;
+    box.classList.toggle('camera-only', !!cameraOnly);
     $('.file', box)?.addEventListener('click', () => input.click());
     $('.shoot', box)?.addEventListener('click', () => camera.click());
-    $('[data-remove]', box)?.addEventListener('click', () => { state.value = null; input.value = ''; draw(); $('.file', box).focus(); onChange(); });
+    $('[data-remove]', box)?.addEventListener('click', () => { state.value = null; input.value = ''; draw(); $(cameraOnly ? '.shoot' : '.file', box).focus(); onChange(); });
   };
   [input, camera].forEach(source => source.addEventListener('change', async () => {
     const f = source.files[0];
@@ -248,6 +249,8 @@ const FAQ = [
   ['How do I track a report?', 'Open My reports and choose the report. Its page shows the current status and everything that has happened so far. You also get a notification each time the status changes.'],
   ['Who will repair my issue?', 'A facility manager reviews each report and assigns it to a maintenance technician with the right skills. The report shows who it was assigned to.'],
   ['What do the statuses mean?', 'Pending means the report has been received and work has not started. In progress means a technician is working on it. Resolved means the repair is finished.'],
+  ['How do I report a street light, bench or something else outdoors?', 'On Report an issue choose Outdoors, pick what needs fixing or name it yourself, then press Ping my location while you are standing beside it. You can drag the pin to correct it.'],
+  ['What makes a good report?', 'Be detailed and specific: what is broken, exactly where it is, when it started and whether it is dangerous. Add a photo if you can do so safely.'],
   ['How do I get an account?', 'Students sign up with their @st.knust.edu.gh email and confirm it with a code. Technicians choose Technician on the Sign up page; an administrator checks their name and email, then a confirmation is sent with their username. Administrators are added by another administrator.'],
   ['I forgot my password. What should I do?', 'Choose Forgot password? on the log in page and enter the email you log in with.'],
 ];

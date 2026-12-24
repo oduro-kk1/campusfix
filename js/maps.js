@@ -183,7 +183,7 @@ const maps = (() => {
   function card() {
     if (route) return drawRoute();
     const loc = opts.selected;
-    if (opts.report) { const p = reportPoint(opts.report); return setCard(p && `${opts.report.pos ? `<p><strong>Exact spot pinned</strong> when this was reported${opts.report.pos.acc ? `, within about ${dist(opts.report.pos.acc)}` : ''}.</p>` : `<p>At ${esc(opts.report.location)}. No exact spot was pinned.</p>`}${dirButtons(p, opts.report.location)}`); }
+    if (opts.report) { const p = reportPoint(opts.report); return setCard(p && `${opts.report.pos ? `<p><strong>Exact spot pinned</strong> when this was reported${opts.report.pos.acc ? `, within about ${dist(opts.report.pos.acc)}` : ''}.</p>` : `<p>At ${esc(opts.report.location)}. No exact spot was pinned.</p>`}${dirButtons(p, placeName(opts.report))}`); }
     setCard(loc && opts.card ? `${cardHead(loc)}${opts.card(loc)}${PLACES[loc] ? dirButtons(PLACES[loc], loc) : ''}` : '');
     if (loc && opts.card) part('.map-card').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
   }

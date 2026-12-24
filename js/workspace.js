@@ -35,7 +35,7 @@ const noteHref = n => n.href || (n.report ? `#/app/${homeList()}/${n.report}` : 
 /* ---------- Shared pieces ---------- */
 function table(rows, base, showTech) {
   return `<ul class="list">${rows.map(r => `<li><a class="item" data-loc="${esc(r.location)}" href="#/app/${base}/${r.id}"><span class="mark ${r.status}">${icon(r.category)}</span>
-    <span class="what"><strong>${esc(r.title)}</strong><span>${r.id} / ${esc(r.location)}${showTech ? ` / ${r.tech ? esc(userById(r.tech).name) : 'Not assigned'}` : ''}</span></span><span class="end">${badge(r)}${ago(r.at)}</span></a></li>`).join('')}</ul>`;
+    <span class="what"><strong>${esc(r.title)}</strong><span>${r.id} / ${esc(placeName(r))}${showTech ? ` / ${r.tech ? esc(userById(r.tech).name) : 'Not assigned'}` : ''}</span></span><span class="end">${badge(r)}${ago(r.at)}</span></a></li>`).join('')}</ul>`;
 }
 /* What the map card says about one building. */
 const placeCard = (rs, base) => loc => {
@@ -59,7 +59,7 @@ function pageOverview() {
   let html = head('Overview', 'Here is the latest activity for your workspace.', u.role === 'reporter' ? newButton : '');
   if (u.role === 'technician') {
     const todo = newest(rs.filter(r => r.status !== 'resolved')).sort((a, b) => (b.status === 'progress') - (a.status === 'progress'));
-    html += tiles([['Assigned', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Completed', count(rs, 'resolved'), link('resolved')]]) +
+    html += safetyNote() + tiles([['Assigned', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Completed', count(rs, 'resolved'), link('resolved')]]) +
       withMap('<h2>Tasks requiring attention</h2>' + (todo.length ? table(todo.slice(0, 6), base) : empty('You are up to date', 'New assignments will appear here.')), 'Tap a building to see its tasks');
   } else {
     if (u.role === 'admin') html += briefing();
@@ -81,7 +81,7 @@ function pageList(q, kind) {
   const url = changes => { const n = new URLSearchParams(q); for (const [k, v] of Object.entries(changes)) v ? n.set(k, v) : n.delete(k); return `#/app/${kind}${n.size ? '?' + n : ''}`; };
   const base = assign ? 'assignments' : kind;
   const tabs = [['', 'All'], ['pending', tech ? 'Assigned' : 'Pending'], ['progress', 'In progress'], ['resolved', tech ? 'Completed' : 'Resolved']];
-  const filterFields = () => field({ id: 'f-location', label: 'Location', placeholder: 'All locations', options: LOCATIONS, value: get('location') }) +
+  const filterFields = () => field({ id: 'f-location', label: 'Location', placeholder: 'All locations', options: [OUTDOORS, ...LOCATIONS], value: get('location') }) +
     field({ id: 'f-category', label: 'Category', placeholder: 'All categories', options: CATEGORIES, value: get('category') }) +
     (kind === 'reports' && u.role === 'admin' ? field({ id: 'f-assigned', label: 'Technician', placeholder: 'Any', options: [['no', 'Not assigned'], ['yes', 'Assigned']], value: get('assigned') }) : '') +
     (assign ? field({ id: 'f-tech', label: 'Technician', placeholder: 'All technicians', options: technicians().map(t => [t.id, t.name]), value: get('tech') }) : '');
@@ -135,6 +135,14 @@ function pageList(q, kind) {
 }
 
 /* ---------- Report form ---------- */
+/* Common outdoor things: the category each belongs to, and its picture. */
+const THINGS = {
+  'Street light': ['Electrical', '<path d="M7 21V6a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1M4 21h6M13 7h8l-1.500 4h-5zM17 14v3M13.500 13l-1.500 2M20.500 13l1.500 2"/>'],
+  'Lovers’ bench': ['Furniture', '<path d="M3 13h18M4 9h16M5 13v6M19 13v6M5 9v4M19 9v4"/><path d="M12 6.500 10.200 4.700a1.200 1.200 0 0 1 1.800-1.600 1.200 1.200 0 0 1 1.800 1.600z"/>'],
+  'Road or walkway': ['Other', '<path d="M8 3 4 21M16 3l4 18M12 4v3M12 10.500v3M12 17v3"/>'],
+  'Gutter or drain': ['Sanitation', '<path d="M3 8h18v9H3zM7 8v9M11 8v9M15 8v9M19 8v9"/>'],
+  'Rubbish bin': ['Sanitation', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>'],
+};
 const draftKey = () => 'campusfix.draft.' + session.user.id;
 const readDraft = () => { try { return JSON.parse(localStorage.getItem(draftKey())); } catch { return null; } };
 function pageReport(q) {
@@ -156,20 +164,29 @@ function pageReport(q) {
     if (here.demo) check(); else navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && $('#check-here')) check(); }).catch(() => {});
   } };
   const picked = LOCATIONS.includes(q.get('loc')) && q.get('loc');
-  const draft = { ...readDraft(), ...(picked && { location: picked }) }, ids = ['category', 'title', 'location', 'spot', 'description'];
+  const draft = { ...readDraft(), ...(picked && { location: picked, place: 'inside' }) }, ids = ['thing', 'thing-name', 'category', 'title', 'location', 'spot', 'description'];
+  const outdoors = () => $('#place').value === 'outside', other = () => $('#thing').value === 'other';
   const rules = {
-    category: rule.required('Select a category.'), title: rule.required('Enter an issue title.'),
-    location: v => !v ? 'Select a location.' : !LOCATIONS.includes(v) ? 'Choose a location from the list.' : v === ELSEWHERE && $('#spot-line').hidden ? 'Pin the exact spot on the map.' : '',
-    description: v => !v ? 'Describe the fault.' : v.length < 10 ? 'Add a little more detail, at least 10 characters.' : '',
+    thing: v => outdoors() && !v ? 'Choose what needs fixing.' : '', 'thing-name': v => outdoors() && other() && !v ? 'Name the thing that needs fixing.' : '',
+    ping: () => outdoors() && $('#spot-line').hidden ? 'Ping your location, or tap the exact spot on the map.' : '',
+    category: v => (!outdoors() || other()) && !v ? 'Select a category.' : '', title: v => !v ? 'Name the issue.' : v.length < 5 ? 'Be more specific, for example Street light is off.' : '',
+    location: v => outdoors() ? '' : !v ? 'Select a location.' : !LOCATIONS.includes(v) ? 'Choose a location from the list.' : v === ELSEWHERE && $('#spot-line').hidden ? 'Pin the exact spot on the map.' : '',
+    description: v => !v ? 'Describe the fault.' : v.length < 20 ? 'Be more specific. Say what is wrong and exactly where, in at least 20 characters.' : '',
   };
-  return { title: 'Report an issue', html: head('Report an issue', 'Provide enough information for the maintenance team to locate the fault.') +
+  return { title: 'Report an issue', html: head('Report an issue', 'Be detailed and specific, so the technician can find the fault and bring the right tools.') +
     `<p class="notice" id="restored" ${readDraft() ? '' : 'hidden'}><span>Your saved draft has been restored. Photos are not kept in drafts.</span> <button type="button" class="link" id="fresh">Start again</button></p>
     <form novalidate id="report"><div class="cols"><div>
-      ${cards({ id: 'category', label: 'What kind of fault is it?', cls: 'five', value: draft.category, options: CATEGORIES.map(c => [c, icon(c) + c]) })}
-      ${field({ id: 'title', label: 'Issue title', required: true, max: 60, value: draft.title || '', hint: 'For example, Leaking tap' })}
-      ${field({ id: 'location', label: 'Location', required: true, control: a => `<div class="combo"><input type="text" role="combobox" aria-expanded="false" aria-controls="loc-list" aria-autocomplete="list" autocomplete="off" placeholder="Search, or choose on the map" value="${esc(draft.location || '')}" ${a}>${chevron}<ul role="listbox" id="loc-list" aria-label="Locations" hidden></ul></div>` })}
-      ${field({ id: 'spot', label: 'Room or floor (optional)', max: 40, value: draft.spot || '' })}
-      ${field({ id: 'description', label: 'Description', type: 'textarea', rows: 4, required: true, max: 500, value: draft.description || '' })}
+      ${cards({ id: 'place', label: 'Where is the fault?', cls: 'two', value: draft.place || 'inside', options: [['inside', '<strong>In a building</strong><small>Rooms, halls, offices</small>'], ['outside', '<strong>Outdoors</strong><small>Street lights, benches, walkways</small>']] })}
+      <div id="out-part" hidden>${cards({ id: 'thing', label: 'What needs fixing?', cls: 'three', value: draft.thing, options: Object.entries(THINGS).map(([k, [, path]]) => [k, SVG(path) + k]).concat([['other', icon('Other') + 'Something else']]) })}
+        <div id="name-part" hidden>${field({ id: 'thing-name', label: 'Name it', required: true, max: 30, value: draft['thing-name'] || '', hint: 'For example, Bus stop shelter' })}</div>
+        <div class="field"><span class="label">Exact spot <span aria-hidden="true">*</span></span><button type="button" class="btn ping" id="ping" aria-describedby="ping-err pinged">${SVG('<path d="M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>')} Ping my location</button>
+          <p class="hint" id="pinged" role="status">Stand beside it and press this, or tap the spot on the map.</p><p class="error" id="ping-err"></p></div></div>
+      <div id="cat-part">${cards({ id: 'category', label: 'What kind of fault is it?', cls: 'five', value: draft.category, options: CATEGORIES.map(c => [c, icon(c) + c]) })}</div>
+      ${field({ id: 'title', label: 'Name the issue', required: true, max: 60, value: draft.title || '', hint: 'For example, Leaking tap or Street light is off' })}
+      <div id="in-part">${field({ id: 'location', label: 'Location', required: true, control: a => `<div class="combo"><input type="text" role="combobox" aria-expanded="false" aria-controls="loc-list" aria-autocomplete="list" autocomplete="off" placeholder="Search, or choose on the map" value="${esc(draft.location || '')}" ${a}>${chevron}<ul role="listbox" id="loc-list" aria-label="Locations" hidden></ul></div>` })}</div>
+      ${field({ id: 'spot', label: '<span id="spot-name">Room or floor (optional)</span>', max: 40, value: draft.spot || '' })}
+      <aside class="detail-tips" aria-label="How to describe the fault"><strong>Be detailed and specific</strong><ul><li>What exactly is broken?</li><li>Where is it, and which one?</li><li>When did it start?</li><li>Is it dangerous?</li></ul></aside>
+      ${field({ id: 'description', label: 'Description', type: 'textarea', rows: 4, required: true, max: 500, value: draft.description || '', hint: 'For example: the second light after the junction, on the left, has been off since Monday.' })}
 </div><div class="side-map">${photoField('photo', 'Photo of the fault (optional)')}
       ${mapSlot('Tap the exact spot, or pick a building')}<p class="spot-line" id="spot-line" hidden><span>The pin is sent with your report.</span> <button type="button" class="link" id="unpin">Remove pin</button></p><div id="similar" role="status"></div></div></div>
       <div class="acts"><span class="hint" id="saved" role="status"></span><button type="button" class="btn" id="cancel">Cancel</button><button class="btn primary">Submit report</button></div></form>`,
@@ -179,25 +196,40 @@ function pageReport(q) {
     /* A camera photo is taken at the fault, so pin where the person is standing. */
     const photo = mountPhoto('photo', fromCamera => { showMap(); if (fromCamera) maps.findMe(); });
     const dirty = () => ids.some(val) || photo.value || spot;
+    const nearTo = () => nearest(spot)[0];
+    /* Show the questions that fit the kind of place. */
+    const arrange = () => {
+      const out = outdoors();
+      $('#out-part').hidden = !out; $('#in-part').hidden = out; $('#cat-part').hidden = out && !other(); $('#name-part').hidden = !other();
+      $('#spot-name').textContent = out ? 'Landmark (optional)' : 'Room or floor (optional)';
+      $('.map-hint').textContent = out ? 'Tap the exact spot outdoors' : 'Tap the exact spot, or pick a building';
+      $('#report').classList.toggle('outdoors', out);
+      $('#pinged').textContent = spot ? `Pinned near ${nearTo()}. Drag the pin to adjust it.` : 'Stand beside it and press this, or tap the spot on the map.';
+      if (spot) setError('ping');
+    };
     const similar = () => {
-      const c = val('category'), l = val('location');
-      const hits = c && l ? newest(db.reports.filter(r => r.status !== 'resolved' && r.category === c && r.location === l)).slice(0, 3) : [];
+      const c = val('category'), l = val('location'), t = val('thing');
+      const hits = outdoors() ? (spot && t && !other() ? newest(db.reports.filter(r => r.status !== 'resolved' && r.pos && r.thing === t && metres(r.pos, spot) < 40)).slice(0, 3) : []) : c && l ? newest(db.reports.filter(r => r.status !== 'resolved' && r.category === c && r.location === l)).slice(0, 3) : [];
       const html = hits.length ? `<div class="notice wait"><div><strong>Already reported here?</strong><ul>${hits.map(r => `<li>${esc(r.title)}${r.spot ? ', ' + esc(r.spot) : ''} ${badge(r)}</li>`).join('')}</ul>If yours is a different fault, carry on.</div></div>` : '';
       if ($('#similar').innerHTML !== html) $('#similar').innerHTML = html;
     };
     const wipe = () => { clearTimeout(timer); localStorage.removeItem(draftKey()); };
-    const reset = () => { wipe(); $('#report').reset(); ids.forEach(i => { $('#' + i).value = ''; setError(i); $('#' + i).dispatchEvent(new Event('input', { bubbles: true })); }); wipe(); spot = null; photo.clear(); similar(); showMap(); maps.say(''); $('#restored').hidden = true; $('#saved').textContent = ''; $('#title').focus(); };
-    const showMap = () => { maps.set(mapState()); $('#spot-line').hidden = !spot; };
+    const reset = () => { wipe(); $('#report').reset(); $('#place').value = 'inside'; ids.forEach(i => { $('#' + i).value = ''; setError(i); $('#' + i).dispatchEvent(new Event('input', { bubbles: true })); }); wipe(); spot = null; photo.clear(); similar(); showMap(); maps.say(''); $('#restored').hidden = true; $('#saved').textContent = ''; $('#title').focus(); };
+    const showMap = () => { maps.set(mapState()); $('#spot-line').hidden = !spot; arrange(); };
     const setLocation = loc => { const l = $('#location'); l.value = loc; l.dispatchEvent(new Event('change', { bubbles: true })); l.dispatchEvent(new Event('input', { bubbles: true })); };
-    const mapState = () => ({ counts: tally(db.reports), selected: LOCATIONS.includes(val('location')) ? val('location') : '',
-      exact: true, key: 'form', spot, photo: () => photo.value, onPick: setLocation,
-      onSpot: (p, loc) => { spot = p; pinning = true; if (loc) setLocation(loc); else $('#location').dispatchEvent(new Event('input', { bubbles: true })); pinning = false; showMap(); } });
+    const mapState = () => ({ counts: tally(db.reports), selected: !outdoors() && LOCATIONS.includes(val('location')) ? val('location') : '',
+      exact: true, key: 'form', spot, photo: () => photo.value, onPick: loc => outdoors() ? pinAt({ ...PLACES[loc] }) : setLocation(loc),
+      onSpot: (p, loc) => { if (outdoors()) return pinAt(p); spot = p; pinning = true; if (loc) setLocation(loc); else $('#location').dispatchEvent(new Event('input', { bubbles: true })); pinning = false; showMap(); } });
+    const pinAt = p => { spot = p; showMap(); $('#report').dispatchEvent(new Event('input')); };
     maps.mount(mapState());
-    $('#spot-line').hidden = !spot;
+    $('#spot-line').hidden = !spot; arrange();
+    $('#place').addEventListener('change', () => { if (outdoors()) maps.say(''); showMap(); similar(); });
+    $('#thing').addEventListener('change', () => { setError('category'); arrange(); similar(); });
+    $('#ping').onclick = async e => { setError('ping'); $('#pinged').textContent = 'Finding your location…'; e.target.closest('button').disabled = true; await maps.findMe(); if (!$('#ping')) return; $('#ping').disabled = false; if (spot) arrange(); else { $('#pinged').textContent = $('.map-say').textContent; } $('#ping').focus({ preventScroll: true }); };
     $('#unpin').onclick = () => { spot = null; showMap(); maps.say('Pin removed.'); $('#report').dispatchEvent(new Event('input')); $('[data-view][aria-pressed=true]').focus(); };
     $('#location').addEventListener('change', () => {
       const at = PLACES[val('location')];
-      if (spot && at && !pinning && metres(spot, at) > NEAR) { spot = null; maps.say(`Pin removed, because it was not near ${val('location')}.`); }
+      if (!outdoors() && spot && at && !pinning && metres(spot, at) > NEAR) { spot = null; maps.say(`Pin removed, because it was not near ${val('location')}.`); }
       showMap(); });
     mountCombobox($('#location'), $('#loc-list'), LOCATIONS);
     liveRules(rules); similar();
@@ -206,7 +238,7 @@ function pageReport(q) {
       similar(); clearTimeout(timer);
       const key = draftKey(), save = () => {
         if (!$('#report')) return;
-        if (ids.some(val) || spot) { try { localStorage.setItem(key, JSON.stringify({ ...Object.fromEntries(ids.map(i => [i, val(i)])), pos: spot })); $('#saved').textContent = 'Draft saved'; } catch { $('#saved').textContent = ''; } }
+        if (ids.some(val) || spot) { try { localStorage.setItem(key, JSON.stringify({ ...Object.fromEntries(ids.map(i => [i, val(i)])), place: val('place'), pos: spot })); $('#saved').textContent = 'Draft saved'; } catch { $('#saved').textContent = ''; } }
         else { localStorage.removeItem(key); $('#saved').textContent = ''; }
       };
       timer = setTimeout(save, 300);
@@ -226,7 +258,9 @@ function pageReport(q) {
         if (why) return void await dialog({ title: 'You are not around KNUST', body: `<p>${esc(why)} Your entries are saved as a draft.</p>`, cancel: '', confirm: 'Close' });
       }
       try {
-        const data = { ...Object.fromEntries(ids.map(i => [i, val(i)])), photo: photo.value, pos: spot };
+        const both = { title: val('title'), spot: val('spot'), description: val('description'), photo: photo.value, pos: spot };
+        const data = outdoors() ? { ...both, location: OUTDOORS, thing: other() ? val('thing-name') : val('thing'), near: nearTo(), category: other() ? val('category') : THINGS[val('thing')][0] }
+          : { ...both, location: val('location'), category: val('category') };
         id = await busy($('#report .primary'), 'Submitting…', () => request(() => createReport(data)));
       } catch (x) {
         const lost = x.message === 'connection';
@@ -273,7 +307,7 @@ function pageDetail(id, base) {
     <section class="card tint"><h2>Activity</h2><ol class="activity">${[...r.activity].reverse().map(a =>
       `<li><strong>${a.type}</strong><span>${esc(a.text)}${a.note ? '. ' + esc(a.note) : ''}</span>${a.photo ? pic(a.photo, 'Photo of the completed repair') : ''}${ago(a.at)}</li>`).join('')}</ol></section></div>
     </div>${mapSlot()}</div>
-    ${acts ? `<div class="acts">${hint ? `<span class="hint">${hint}</span>` : ''}${acts}</div>` : ''}`,
+    ${u.role === 'technician' && !resolved ? safetyNote() : ''}${acts ? `<div class="acts">${hint ? `<span class="hint">${hint}</span>` : ''}${acts}</div>` : ''}`,
   mount() {
     const mapState = { counts: { [r.location]: { pending: 0, progress: 0, resolved: 0, [r.status]: 1 } }, selected: r.location, report: r, reports: [r], exact: true, key: r.id };
     maps.mount(mapState);
@@ -307,7 +341,7 @@ function pageDetail(id, base) {
     });
     on('#start', async () => {
       let undo;
-      const res = await dialog({ title: 'Start work?', body: '<p>The report will change to In progress and the reporter will receive an update.</p>', confirm: 'Start work', busyLabel: 'Starting…', onConfirm: async send => { undo = await send(() => setStatus(id, 'progress')); } });
+      const res = await dialog({ title: 'Start work?', body: safetyNote() + '<p>The report will change to In progress and the reporter will receive an update.</p>', confirm: 'Start work', busyLabel: 'Starting…', onConfirm: async send => { undo = await send(() => setStatus(id, 'progress')); } });
       if (res === 'confirm') finish('Work started. The reporter has been notified.', undo);
     });
     on('#note', async () => {
@@ -319,9 +353,12 @@ function pageDetail(id, base) {
     on('#resolve', async () => {
       let undo, photo;
       const res = await dialog({ title: 'Resolve report', confirm: 'Confirm resolved',
-        body: field({ id: 'work', label: 'Work note', type: 'textarea', required: true, max: 300, rows: 3, hint: 'Say what was done. The reporter can read this.' }) + photoField('done-photo', 'Completion photo (optional)'),
-        onOpen: () => { photo = mountPhoto('done-photo'); },
-        onConfirm: async send => { if (!checkForm({ work: rule.required('Describe the completed work.') })) return false; const v = $('#work').value.trim(); undo = await send(() => setStatus(id, 'resolved', { note: v, photo: photo.value })); } });
+        body: photoField('done-photo', 'Photo of the finished repair <span aria-hidden="true">*</span>') + field({ id: 'work', label: 'Work note (optional)', type: 'textarea', max: 300, rows: 3, hint: 'Say what was done. The reporter can read this.' }),
+        onOpen: () => { photo = mountPhoto('done-photo', () => {}, true); },
+        onConfirm: async send => {
+          if (!photo.value) { $('#done-photo-err').textContent = 'Take a photo of the finished repair.'; $('#done-photo-box button').focus(); return false; }
+          const v = $('#work').value.trim(); undo = await send(() => setStatus(id, 'resolved', { note: v, photo: photo.value }));
+        } });
       if (res === 'confirm') finish('Report resolved. The reporter has been notified.', undo);
     });
   } };
@@ -358,12 +395,13 @@ function readAll() {
 function pageSettings() {
   const u = session.user;
   const row = (id, title, text, control) => `<li><div><span id="${id}">${title}</span><p class="hint">${text}</p></div>${control}</li>`;
-  const sw = (key, on, id) => `<button type="button" class="btn switch" role="switch" aria-checked="${on}" aria-labelledby="${id}" data-switch="${key}"><i aria-hidden="true"></i>${on ? 'On' : 'Off'}</button>`;
+  const sw = (key, on, id) => `<button type="button" class="btn switch" role="switch" aria-checked="${on}" aria-labelledby="${id}" data-switch="${key}"><i aria-hidden="true"></i><b>${on ? 'On' : 'Off'}</b></button>`;
   return { title: 'Profile and settings', html: head('Profile and settings', 'Manage your account and preferences.') +
     `<section class="card tint between"><div><h2>${esc(u.name)}</h2><p class="sub">${esc(u.email)}${u.username ? ' / ' + esc(u.username) : ''} / ${ROLES[u.role]}</p></div><button type="button" class="btn" id="edit">Edit profile</button></section>
     <h2>Account preferences</h2><ul class="prefs">${row('p-email', 'Email notifications', 'Your choice is saved. This demonstration does not send email.', sw('email', u.prefs.email, 'p-email'))}
     ${row('p-keys', 'Keyboard shortcuts', 'Press ? on any page to see the list.', sw('shortcuts', u.prefs.shortcuts, 'p-keys'))}
     ${row('p-pass', 'Change password', 'Use at least 8 characters.', '<button type="button" class="btn" id="pass" aria-labelledby="p-pass">Change</button>')}</ul>
+    <p class="row"><a href="#/terms?for=${u.role}"><strong>Terms and conditions</strong></a>${u.terms > 1 ? `<span class="hint">You agreed on ${fmtDate(u.terms)}.</span>` : ''}</p>
     <h2>Demonstration tools</h2><ul class="prefs">${row('p-net', 'Simulate a lost connection', 'Shows how CampusFix behaves when a request fails.', sw('offline', sessionStorage.getItem('campusfix.offline') === '1', 'p-net'))}
     ${row('p-here', 'Demo location', 'Acts as if you are at Prempeh II Library, so you can show reporting away from campus.', sw('here', here.demo, 'p-here'))}
     ${row('p-reset', 'Reset sample data', 'Removes all reports and accounts you added in this browser.', '<button type="button" class="btn" id="reset" aria-labelledby="p-reset">Reset</button>')}</ul>`,
@@ -373,7 +411,7 @@ function pageSettings() {
       if (key === 'offline') { net.simulate(on); drawBanner(); }
       else if (key === 'here') { here.demo = on; drawBanner(); }
       else { loadDb(); session.user.prefs[key] = on; saveDb(); }
-      b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'On' : 'Off';
+      b.setAttribute('aria-checked', on); $('b', b).textContent = on ? 'On' : 'Off'; // not lastChild: a press adds a wave to the button
     });
     $('#edit').onclick = async () => {
       const rules = { 'e-name': rule.required('Enter your full name.') };

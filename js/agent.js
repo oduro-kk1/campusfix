@@ -55,13 +55,13 @@ function makePlan(reports) {
 
 function suggestions(f) {
   const out = [];
-  if (f.danger.length) { const r = f.danger[0]; out.push(['alert', `Check ${reportLink(r)} first`, `It mentions “${esc((r.title + ' ' + r.description).match(DANGER)[0].toLowerCase())}”, so it may be unsafe. Reported ${age(r)} ago at ${esc(r.location)}.`, `<a class="btn" href="#/app/reports/${r.id}">Open report</a>`]); }
+  if (f.danger.length) { const r = f.danger[0]; out.push(['alert', `Check ${reportLink(r)} first`, `It mentions “${esc((r.title + ' ' + r.description).match(DANGER)[0].toLowerCase())}”, so it may be unsafe. Reported ${age(r)} ago at ${esc(placeName(r))}.`, `<a class="btn" href="#/app/reports/${r.id}">Open report</a>`]); }
   const asks = requests();
   if (asks.length) out.push(['plan', `${plural(asks.length, 'technician')} ${asks.length === 1 ? 'wants' : 'want'} to join`, `Check the name and email for ${esc(andList(asks.map(first)))}, then approve or decline.`, '<a class="btn go" href="#/app/staff">Review</a>']);
   if (f.free.length && !technicians().length) out.push(['plan', 'There are no active technicians', `${plural(f.free.length, 'report')} cannot be assigned until you add one.`, '<a class="btn go" href="#/app/staff">Add a technician</a>']);
   else if (f.free.length) out.push(['plan', `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician`, `The oldest has waited ${age(f.free[0])}. I matched each one by trade and workload.`, '<button type="button" class="btn go" data-agent="plan">Review my plan</button>']);
   if (f.slow.length) out.push(['clock', `${plural(f.slow.length, 'assigned job')} ${f.slow.length === 1 ? 'has' : 'have'} not been started`, `Given to ${esc(andList([...new Set(f.slow.map(r => first(userById(r.tech))))]))} at least a week ago.`, '<button type="button" class="btn" data-agent="remind">Send reminders</button>']);
-  const groups = Object.values(Object.groupBy ? Object.groupBy(f.open, r => r.location + '|' + r.category) : f.open.reduce((g, r) => ((g[r.location + '|' + r.category] ??= []).push(r), g), {})).filter(g => g.length > 1 && ['Plumbing', 'Electrical'].includes(g[0].category)).sort((a, b) => b.length - a.length)[0];
+  const groups = Object.values(Object.groupBy ? Object.groupBy(f.open.filter(r => PLACES[r.location]), r => r.location + '|' + r.category) : f.open.filter(r => PLACES[r.location]).reduce((g, r) => ((g[r.location + '|' + r.category] ??= []).push(r), g), {})).filter(g => g.length > 1 && ['Plumbing', 'Electrical'].includes(g[0].category)).sort((a, b) => b.length - a.length)[0];
   if (groups) out.push(['link', `Possible shared cause at ${esc(groups[0].location)}`, `${plural(groups.length, groups[0].category.toLowerCase() + ' fault')} open there: ${andList(groups.map(reportLink))}. One visit might settle ${groups.length === 2 ? 'both' : 'all of them'}.`, `<a class="btn" href="#/app/reports?location=${encodeURIComponent(groups[0].location)}&category=${groups[0].category}">See them</a>`]);
   return out;
 }
@@ -109,7 +109,7 @@ function findPlace(q) {
 function answer(text) {
   const q = text.toLowerCase(), f = facts(), has = re => re.test(q);
   const some = (rs, n = 3) => rs.slice(0, n).map(r => reportLink(r)).join(', ') + (rs.length > n ? ` and ${rs.length - n} more` : '');
-  const where = r => `${reportLink(r)} at ${esc(r.location)}`;
+  const where = r => `${reportLink(r)} at ${esc(placeName(r))}`;
   const num = q.match(/\b(?:cf-?)?0?(\d{3,4})\b/), byId = num && db.reports.find(r => +r.id.slice(3) === +num[1]);
   if (byId) return `${where(byId)} is ${STATUS[byId.status].toLowerCase()}. ${byId.tech ? `${esc(userById(byId.tech).name)} has it.` : 'Nobody is assigned yet.'} It was reported ${age(byId)} ago.`;
   const full = Object.keys(PLACES).some(p => q.includes(p.toLowerCase()));
@@ -123,7 +123,7 @@ function answer(text) {
   if (has(/urgent|danger|unsafe|safety|priority/)) return f.danger.length ? `These may be unsafe, judging by their wording: ${some(f.danger, 5)}. I only look for words such as “wires” or “burst”, so read the others too.` : 'No open report uses words that suggest danger. I only check the wording, so it is still worth reading them.';
   if (has(/how fast|how long|average|speed|fixing/)) { const t = f.fixed.map(r => (r.activity.findLast(a => a.type === 'Resolved')?.at || r.at) - r.at); if (!t.length) return 'Nothing has been fixed yet, so there is no average.';
     const hrs = t.reduce((a, b) => a + b) / t.length / HOUR; return `The ${plural(t.length, 'fixed report')} took ${hrs < 48 ? plural(Math.max(1, Math.round(hrs)), 'hour') : (hrs / 24).toFixed(1) + ' days'} on average. ${plural(f.open.filter(r => days(r) >= SLOW_DAYS).length, 'open report')} ${hasHave(f.open.filter(r => days(r) >= SLOW_DAYS).length)} been open for ${SLOW_DAYS} days or more.`; }
-  if (has(/most|which building|where/)) { const c = {}; f.open.forEach(r => c[r.location] = (c[r.location] || 0) + 1); const top = Math.max(0, ...Object.values(c)), at = Object.keys(c).filter(k => c[k] === top);
+  if (has(/most|which building|where/)) { const c = {}; f.open.filter(r => PLACES[r.location]).forEach(r => c[r.location] = (c[r.location] || 0) + 1); const top = Math.max(0, ...Object.values(c)), at = Object.keys(c).filter(k => c[k] === top);
     return top ? `${andList(at.map(l => `<a href="#/app/reports?location=${encodeURIComponent(l)}">${esc(l)}</a>`))} ${hasHave(at.length)} the most, with ${plural(top, 'open fault')}${at.length > 1 ? ' each' : ''}.` : 'No building has an open fault.'; }
   const cat = CATEGORIES.find(c => q.includes(c.toLowerCase()));
   if (cat) { const rs = oldestFirst(f.open.filter(r => r.category === cat)); return rs.length ? `${plural(rs.length, 'open ' + cat.toLowerCase() + ' fault')}: ${some(rs, 4)}.` : `No open ${cat.toLowerCase()} faults.`; }
@@ -132,7 +132,7 @@ function answer(text) {
   if (has(/today|this week|recent|new/)) { const n = has(/today/) ? 1 : 7, rs = f.all.filter(r => Date.now() - r.at < n * DAY); return `${plural(rs.length, 'report')} came in during the last ${n === 1 ? '24 hours' : '7 days'}${rs.length ? `: ${some(newest(rs), 4)}` : ''}.`; }
   if (has(/assigned/)) return `${f.given.length} of ${plural(f.open.length, 'open report')} ${hasHave(f.given.length)} a technician. ${f.idle.length} of those ${hasHave(f.idle.length)} not been started.`;
   if (has(/how many|summary|total|open|pending|progress|fixed|resolved/)) return `${plural(f.all.length, 'report')} in all: ${f.free.length} unassigned, ${f.idle.length} assigned but not started, ${f.working.length} being fixed and ${f.fixed.length} fixed.`;
-  const words = q.match(/[a-z]{4,}/g)?.filter(w => !COMMON.has(w)) || [], hit = words.length ? db.reports.filter(r => words.some(w => (r.title + ' ' + r.description).toLowerCase().includes(w))) : [];
+  const words = q.match(/[a-z]{4,}/g)?.filter(w => !COMMON.has(w)) || [], hit = words.length ? db.reports.filter(r => words.some(w => (r.title + ' ' + placeName(r) + ' ' + r.description).toLowerCase().includes(w))) : [];
   if (hit.length) return `${plural(hit.length, 'report')} ${hit.length === 1 ? 'mentions' : 'mention'} that: ${some(newest(hit), 4)}.`;
   return 'I can’t answer that. I know about reports, buildings, technicians, workloads and waiting times. Try a building or a technician’s name.';
 }
@@ -160,7 +160,7 @@ async function reviewPlan() {
   let undo, done;
   const res = await dialog({ title: 'Assign technicians', confirm: 'Approve plan', busyLabel: 'Assigning…',
     body: `<p>Change anything you disagree with. Nobody is notified until you approve.</p><ul class="plan">${plan.map(({ r, tech, why }) =>
-      `<li><label for="plan-${r.id}">${esc(r.title)}<small>${r.category} / ${esc(r.location)} / waiting ${age(r)}</small></label>
+      `<li><label for="plan-${r.id}">${esc(r.title)}<small>${r.category} / ${esc(placeName(r))} / waiting ${age(r)}</small></label>
         <select id="plan-${r.id}" aria-describedby="why-${r.id}">${technicians().map(t => `<option value="${t.id}" ${t.id === tech ? 'selected' : ''}>${esc(t.name)} (${t.trade})</option>`).join('')}<option value="">Leave unassigned</option></select>
         <p class="hint" id="why-${r.id}">${esc(why)}</p></li>`).join('')}</ul>`,
     onOpen: d => $$('.plan select', d).forEach((s, i) => s.addEventListener('change', () => { $('#why-' + plan[i].r.id, d).textContent = s.value === plan[i].tech ? plan[i].why : s.value ? 'Your choice' : 'Will stay unassigned'; })),

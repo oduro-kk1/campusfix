@@ -93,6 +93,7 @@ const PLACES = Object.fromEntries([
   ["Whitaker Building", 6.67379, -1.56694],
 ].map(([name, lat, lng]) => [name, { lat, lng }]));
 const ELSEWHERE = 'Somewhere else on campus'; // needs a pin
+const OUTDOORS = 'Outdoors'; // street lights, benches and so on: always pinned
 const LOCATIONS = [...Object.keys(PLACES), ELSEWHERE];
 const CENTRE = { lat: 6.6765, lng: -1.5695 }, GATE = PLACES['KNUST Main Entrance'];
 

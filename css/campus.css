@@ -469,3 +469,18 @@ nav.bottom a + a::before { left: 0; top: 14px; bottom: 14px; width: 1px; backgro
   .tabs > i { display: none; }
 }
 @media (min-width: 768px) { .three .maplibregl-ctrl-bottom-right { left: 64px; } }
+
+/* Outdoor faults, detail tips, safety and terms */
+.ping { width: 100%; min-height: 52px; margin-top: 6px; border-color: var(--green); color: var(--forest); }
+.ping .ico { width: 22px; height: 22px; }
+.outdoors .blocks { display: none !important; }
+.detail-tips { margin-bottom: 16px; padding: 14px 16px; border-left: 5px solid var(--amber); border-radius: 10px; background: #FFF6E6; }
+.detail-tips ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 2px 18px; margin-top: 6px; padding-left: 18px; list-style: disc; }
+.safety { display: flex; gap: 14px; margin: 0 0 20px; padding: 14px 16px; border-radius: 10px; background: #FFF0D2; color: #4A3208; }
+.safety .ico { flex: none; width: 34px; height: 34px; }
+.case + .safety { margin: 20px 0 0; }
+.agree { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; }
+.terms { display: grid; gap: 14px; max-width: 760px; margin: 10px 0 20px; padding-left: 24px; list-style: decimal; }
+.terms li::marker { font-weight: 700; }
+.terms-scroll { max-height: 52vh; overflow: auto; padding-right: 8px; }
+.photo.camera-only .shoot { display: block; }

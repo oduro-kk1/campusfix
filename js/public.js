@@ -14,7 +14,7 @@ function publicLayout(path, content) {
       <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="sheet">Menu</button></header>
     <nav id="sheet" class="sheet" aria-label="Menu" hidden><h2>Navigation</h2>${links}${u ? '<a href="#/app/overview">Open workspace</a>' : '<a href="#/login">Log in</a><a href="#/signup">Sign up</a>'}</nav>
     <main id="main" class="pub-main">${content}</main>
-    <footer class="pub-foot"><span>CampusFix / Group 62 / CSM 399</span><a href="#/design-principles">Design principles</a><span>${DEMO_NOTE}</span></footer>`;
+    <footer class="pub-foot"><span>CampusFix / Group 62 / CSM 399</span><a href="#/terms">Terms and conditions</a><a href="#/design-principles">Design principles</a><span>${DEMO_NOTE}</span></footer>`;
 }
 const head = (title, sub, extra = '') => `<div class="page-head"><div><h1 tabindex="-1">${title}</h1><p class="sub">${sub}</p></div>${extra}</div>`;
 const reportHref = loc => {
@@ -82,7 +82,8 @@ function submit(selector, rules, label, work, after) {
 const authPage = (title, sub, form, extra = '') => ({ title, html: `<div class="auth"><section class="panel brand-panel"><p class="big">CampusFix</p>
   <p class="lead">A simple way for students and staff to report campus maintenance issues.</p>${extra}</section>
   <section class="auth-form">${head(title, sub)}${form}</section></div>` });
-function goAfterLogin(user, next, loc) {
+async function goAfterLogin(user, next, loc) {
+  if (!await agreedToTerms(user)) return;
   session.set(user.id);
   location.hash = user.role === 'reporter' && next === 'report' ? '#/app/report' + (loc ? '?loc=' + encodeURIComponent(loc) : '') : '#/app/overview';
 }
@@ -148,8 +149,8 @@ const HEURISTICS = [
   ['Match with the real world', 'Campus building names, everyday fault categories and plain status words. Times read as "2 hours ago".'],
   ['User control and freedom', 'Undo after assigning, changing status or marking notifications read. Escape closes any dialog. Filters live in the address, so Back works.'],
   ['Consistency and standards', 'All three roles share one list, one report page and one dialog layout. The main action is always the solid green button.'],
-  ['Error prevention', 'Reports are only taken from people around KNUST, and pins must be inside the campus. The report form warns about similar open reports at the same location. A task cannot be resolved before work starts, or started before it is assigned.'],
-  ['Recognition rather than recall', 'Pick a building on the map or search for it, pin the exact spot with a photo, fault types shown as icon cards, visible filter labels, and technicians listed with their trade and current workload.'],
+  ['Error prevention', 'Reports are only taken from people around KNUST, and pins must be inside the campus. The report form warns about similar open reports at the same location. A task cannot be resolved before work starts or without a photo of the repair, or started before it is assigned.'],
+  ['Recognition rather than recall', 'Pick a building on the map or search for it, pin the exact spot with a photo, choose common outdoor items such as street lights from cards, fault types shown as icon cards, visible filter labels, and technicians listed with their trade and current workload.'],
   ['Flexibility and efficiency', 'Keyboard shortcuts for frequent users, summary tiles that open filtered lists, report drafts that save themselves, and an assistant that sums up the reports for administrators at login and drafts assignments for them to approve.'],
   ['Aesthetic and minimalist design', 'The map does the explaining, colour is saved for status, and motion only answers something you did.'],
   ['Help users recover from errors', 'Messages sit beside the field, say what to do next, and never clear what was typed. A lost connection offers Try again.'],

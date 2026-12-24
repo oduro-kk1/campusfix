@@ -31,7 +31,7 @@ function register({ role, name, email, trade, password }) {
   const problem = rule.emailFor(role, email);
   if (problem || !['reporter', 'technician'].includes(role)) throw new Error(problem || 'Choose what you are signing up as.');
   if (emailTaken(email)) throw new Error('An account or request already uses this email.');
-  const before = JSON.stringify(db), p = { id: newId(), role, name, email: email.toLowerCase(), password, at: Date.now(), ...(role === 'technician' && { trade }) };
+  const before = JSON.stringify(db), p = { id: newId(), role, name, email: email.toLowerCase(), password, at: Date.now(), terms: Date.now(), ...(role === 'technician' && { trade }) };
   db.pending = db.pending.filter(x => x.email !== p.email);
   db.pending.push(p);
   if (role === 'reporter') sendCode(p);
@@ -62,8 +62,8 @@ function confirmCode(id, code) {
     p.tries++; saveDb();
     throw new Error(p.tries >= MAX_TRIES ? 'Too many wrong codes. Send a new one.' : `That code is not right. ${plural(MAX_TRIES - p.tries, 'try').replace('trys', 'tries')} left.`);
   }
-  const before = JSON.stringify(db), { name, email, username, password, role, trade } = p;
-  const u = { id, name, email, password, role, ...(username && { username }), ...(trade && { trade }), prefs: { email: true, shortcuts: true } };
+  const before = JSON.stringify(db), { name, email, username, password, role, trade } = p; // terms were agreed at sign up or on this page
+  const u = { id, name, email, password, role, ...(username && { username }), ...(trade && { trade }), terms: p.terms || Date.now(), prefs: { email: true, shortcuts: true } };
   db.pending = db.pending.filter(x => x.id !== id);
   db.users.push(u);
   if (role !== 'reporter') {
@@ -86,7 +86,7 @@ function pageSignup() {
     role: rule.required('Choose one.'), name: rule.required('Enter your full name.'),
     email: v => rule.emailFor(role(), v) || (emailTaken(v) ? 'An account or request already uses this email.' : ''),
     trade: v => role() === 'technician' && !v ? 'Choose your trade.' : '',
-    password: rule.newPassword, 'password-again': (_, v) => v && v === $('#password').value ? '' : 'The passwords do not match.',
+    password: rule.newPassword, 'password-again': (_, v) => v && v === $('#password').value ? '' : 'The passwords do not match.', agree: mustAgree,
   };
   const page = authPage('Create account', 'Students can start right away. Technicians need an administrator’s approval.', `<form novalidate id="signup">
     ${cards({ id: 'role', label: 'I am a', cls: 'two', value: 'reporter', options: [['reporter', '<strong>Student</strong><small>Report faults</small>'], ['technician', '<strong>Technician</strong><small>Repair faults</small>']] })}
@@ -96,6 +96,7 @@ function pageSignup() {
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. This is a demonstration, so do not reuse a real password.' })}
     ${field({ id: 'password-again', label: 'Confirm password', type: 'password', required: true, auto: 'new-password' })}
     <label class="check"><input type="checkbox" data-show="password password-again"> Show passwords</label>
+    ${agreeBox('reporter')}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Create account</button></form>
     <p>Already have an account? <a href="#/login">Log in</a></p>`);
   page.mount = () => {
@@ -103,7 +104,7 @@ function pageSignup() {
     $('#role').addEventListener('change', () => {
       const [label, hint, button] = SIGNUP[role()];
       $('#email-name').textContent = label; $('#email-hint').textContent = hint; $('#signup .primary').textContent = button;
-      $('#trade-part').hidden = role() !== 'technician';
+      $('#trade-part').hidden = role() !== 'technician'; $('[data-terms]').dataset.terms = role(); $('#agree').checked = false;
       if ($('#email').value) setError('email', rules.email($('#email').value.trim()));
     });
     submit('#signup', rules, 'Sending…', register, (id, v) => {
@@ -125,9 +126,10 @@ function pageConfirm() {
   const id = sessionStorage.getItem('campusfix.confirm'), p = pendingById(id);
   if (!p) return authPage('Nothing to confirm', 'This account may already be confirmed.', '<div class="row"><a class="btn primary" href="#/login">Log in</a><a class="btn" href="#/signup">Sign up</a></div>');
   const latest = () => db.mail.filter(m => m.person === id).at(-1);
-  const rules = { code: v => /^\d{6}$/.test(v.replace(/\s/g, '')) ? '' : 'Enter the 6-digit code.' };
+  const rules = { code: v => /^\d{6}$/.test(v.replace(/\s/g, '')) ? '' : 'Enter the 6-digit code.', ...(!p.terms && { agree: mustAgree }) };
   const page = authPage('Confirm your email', `Enter the 6-digit code sent to ${esc(p.email)}.`, `<form novalidate id="confirm">
     ${field({ id: 'code', label: 'Code', value: prefill, required: true, auto: 'one-time-code' })}
+    ${p.terms ? '' : agreeBox(p.role)}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Confirm and log in</button></form>
     <div class="between"><button type="button" class="link" id="resend">Send a new code</button><a href="#/${p.approved ? 'login' : 'signup'}">${p.approved ? 'Back to log in' : 'Use a different email'}</a></div>
     <section class="inbox-peek" aria-label="Demo inbox"><p class="hint"><strong>Demo inbox.</strong> CampusFix cannot send real email yet, so the message is shown here.</p><div id="peek">${latest() ? mailCard(latest()) : ''}</div></section>`);
