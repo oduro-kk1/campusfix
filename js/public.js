@@ -89,15 +89,15 @@ function goAfterLogin(user, next, loc) {
 
 function pageLogin(q) {
   const demo = [['ama', 'Reporter'], ['kwame', 'Technician'], ['admin', 'Administrator']];
-  const rules = { email: rule.email, password: rule.required('Enter your password.') };
-  const page = authPage('Log in', 'Students, staff and technicians all log in here.', `<form novalidate id="login">
-    ${field({ id: 'email', label: 'Email', type: 'email', required: true, auto: 'username' })}
+  const rules = { email: rule.required('Enter your email or username.'), password: rule.required('Enter your password.') };
+  const page = authPage('Log in', 'Students, technicians and administrators all log in here.', `<form novalidate id="login">
+    ${field({ id: 'email', label: 'Email or username', required: true, auto: 'username' })}
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'current-password' })}
     <div class="between"><label class="check"><input type="checkbox" data-show="password"> Show password</label><a href="#/forgot-password"><strong>Forgot password?</strong></a></div>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Log in</button></form>
     <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`,
     `<div class="demo"><h2>Demo accounts</h2><p>Choose one to fill in the form.</p>${demo.map(([id, r]) =>
-      `<button type="button" class="btn" data-demo="${id}">${r}<span>${esc(userById(id).name)}</span></button>`).join('')}</div>`);
+      `<button type="button" class="btn" data-demo="${id}">${r}<span>${esc(userById(id).name)}</span></button>`).join('')}<a href="#/demo-inbox">Open demo inbox</a></div>`);
   page.mount = () => {
     liveRules(rules); showPasswords();
     $$('[data-demo]').forEach(b => b.onclick = () => {
@@ -110,10 +110,15 @@ function pageLogin(q) {
       if (!checkForm(rules)) return;
       const email = $('#email').value.trim().toLowerCase(), pw = $('#password').value;
       try {
-        const u = await busy($('#login .primary'), 'Logging in…', () => request(() => db.users.find(x => x.email === email && x.password === pw)));
+        const u = await busy($('#login .primary'), 'Logging in…', () => request(() => { const me = x => (x.email === email || x.username === email) && x.password === pw; return db.users.find(me) || db.pending.find(me); }));
         if (u?.off) return $('#form-err').textContent = 'This account has been deactivated. Ask a CampusFix administrator to turn it back on.';
+        if (u && !userById(u.id)) { // signed up, but not confirmed yet
+          if (u.role !== 'reporter' && !u.approved) return $('#form-err').textContent = 'Your request is still waiting for an administrator. We will email you when it is approved.';
+          if (Date.now() > u.until) await request(() => resend(u.id));
+          return startConfirm(u.id);
+        }
         if (u) return goAfterLogin(u, q.get('next'), q.get('loc'));
-        setError('password', 'Incorrect email or password.'); $('#password').select();
+        setError('password', 'Incorrect login details.'); $('#password').select();
       } catch (x) { $('#form-err').textContent = failText(x); }
     });
   };
@@ -121,24 +126,6 @@ function pageLogin(q) {
 }
 function showPasswords(root = document) {
   $$('[data-show]', root).forEach(c => c.onchange = () => c.dataset.show.split(' ').forEach(id => { document.getElementById(id).type = c.checked ? 'text' : 'password'; }));
-}
-function pageSignup() {
-  const rules = { name: rule.required('Enter your full name.'), email: v => rule.emailFor('reporter', v) || (db.users.some(u => u.email === v.toLowerCase()) ? 'An account already uses this email. Log in instead.' : ''), password: rule.newPassword };
-  const page = authPage('Create account', 'Register as a reporter.', `<form novalidate id="signup">
-    ${field({ id: 'name', label: 'Full name', required: true, auto: 'name', max: 60 })}
-    ${field({ id: 'email', label: 'KNUST email', type: 'email', required: true, auto: 'username', hint: 'Your student or staff email, ending in st.knust.edu.gh or knust.edu.gh.' })}
-    ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. This is a demonstration, so do not reuse a real password.' })}
-    <label class="check"><input type="checkbox" data-show="password"> Show password</label>
-    <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Create account</button></form>
-    <p>Already have an account? <a href="#/login">Log in</a></p><p class="hint">Technicians and administrators do not sign up here. An administrator creates their accounts.</p>`);
-  page.mount = () => {
-    liveRules(rules); showPasswords();
-    submit('#signup', rules, 'Creating account…', f => {
-      const u = { id: 'u' + Date.now(), name: f.name, email: f.email.toLowerCase(), password: f.password, role: 'reporter', prefs: { email: true, shortcuts: true } };
-      db.users.push(u); saveDb(); return u;
-    }, u => { goAfterLogin(u); toast('Account created. Welcome to CampusFix.'); });
-  };
-  return page;
 }
 function pageForgot() {
   const page = authPage('Forgot password', 'Enter the email linked to your account.', `<form novalidate id="forgot">

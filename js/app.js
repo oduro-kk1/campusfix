@@ -1,7 +1,7 @@
 /* Routing, page chrome, keyboard shortcuts and cross-tab updates. */
 'use strict';
 
-const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
+const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, confirm: pageConfirm, 'demo-inbox': pageInbox, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
 const APP = {
   overview: [pageOverview], help: [pageAppHelp], notifications: [pageNotifications], settings: [pageSettings],
   report: [pageReport, 'reporter'], reports: [q => pageList(q, 'reports'), 'reporter', 'admin'],
@@ -28,7 +28,7 @@ function render(quiet) {
     }
     html = appLayout(parts[1], page.html);
   } else {
-    if (session.user && ['login', 'signup'].includes(path)) return location.replace('#/app/overview');
+    if (session.user && ['login', 'signup', 'confirm'].includes(path)) return location.replace('#/app/overview');
     page = Object.hasOwn(PUBLIC, path) ? PUBLIC[path](q) : pageMissing();
     html = publicLayout(path, page.html);
   }

@@ -17,7 +17,8 @@ const c3 = (() => {
     return loading ??= (async () => {
       if (!document.createElement('canvas').getContext('webgl2')) throw new Error('webgl');
       document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: LIB + '.css', crossOrigin: 'anonymous', integrity: 'sha384-GriUtmHM/C5kppqM+je9BCInk5YLY4k8/MEXQNSB9gE0BLi6af+iFZlypsIX+LE6' }));
-      await Promise.all([script('js/knust3d.js'), script(LIB + '.js', 'sha384-/fkW0eF+JadmqTh/3DP/LoBDPsacir3SNbnZ8aD7sozuTkUVhgCNHPSBfJura3aL')]);
+      await Promise.all([typeof BUILDINGS3D === 'undefined' && script('js/knust3d.js'), // may be here already from a try that failed
+         script(LIB + '.js', 'sha384-/fkW0eF+JadmqTh/3DP/LoBDPsacir3SNbnZ8aD7sozuTkUVhgCNHPSBfJura3aL')]);
       await build();
     })().catch(e => { loading = null; throw e; });
   }

@@ -10,7 +10,7 @@ const homeList = () => session.user.role === 'technician' ? 'tasks' : 'reports';
 
 function appLayout(path, content) {
   const u = session.user, n = unreadCount();
-  const item = ([p, t]) => `<a href="#/app/${p}" ${p === path ? 'aria-current="page"' : ''}>${t}${p === 'notifications' && n ? `<span class="num" aria-label="${n} unread">${n}</span>` : ''}</a>`;
+  const item = ([p, t]) => `<a href="#/app/${p}" ${p === path ? 'aria-current="page"' : ''}>${t}${p === 'notifications' && n ? `<span class="num" aria-label="${n} unread">${n}</span>` : ''}${p === 'staff' && requests().length ? `<span class="num" aria-label="${plural(requests().length, 'request')} waiting">${requests().length}</span>` : ''}</a>`;
   const nav = NAV[u.role].map(item).join('');
   const low = `<a href="#/app/settings" ${path === 'settings' ? 'aria-current="page"' : ''}>Profile / Settings</a><button type="button" data-action="logout">Log out</button>`;
   return `<div class="shell"><aside class="side"><a class="brand" href="#/app/overview">CampusFix</a><p>${ROLES[u.role]} workspace</p>
@@ -30,7 +30,7 @@ function notesPop() {
     <a class="more" href="#/app/notifications">View all notifications ${arrow}</a>`;
 }
 const arrow = '<span aria-hidden="true">&gt;</span>';
-const noteHref = n => n.report ? `#/app/${homeList()}/${n.report}` : '#/app/notifications';
+const noteHref = n => n.href || (n.report ? `#/app/${homeList()}/${n.report}` : '#/app/notifications');
 
 /* ---------- Shared pieces ---------- */
 function table(rows, base, showTech) {
@@ -344,7 +344,7 @@ function pageAnalytics(q) {
 function pageNotifications() {
   const list = myNotifications();
   return { title: 'Notifications', html: head('Notifications', session.user.role === 'reporter' ? 'Updates about your maintenance reports.' : 'Updates about maintenance work.', `<button type="button" class="btn" data-action="read-all" ${unreadCount() ? '' : 'disabled'}>Mark all as read</button>`) +
-    (list.length ? `<ul class="note-list">${list.map(n => `<li class="${n.read ? '' : 'unread'}"><div><strong>${esc(n.title)}${n.read ? '' : ' <span class="new">New</span>'}</strong><p>${esc(n.text)}</p>${ago(n.at)}</div>${n.report ? `<a data-note="${n.id}" href="${noteHref(n)}" aria-label="Open ${n.report}">Open ${arrow}</a>` : ''}</li>`).join('')}</ul>`
+    (list.length ? `<ul class="note-list">${list.map(n => `<li class="${n.read ? '' : 'unread'}"><div><strong>${esc(n.title)}${n.read ? '' : ' <span class="new">New</span>'}</strong><p>${esc(n.text)}</p>${ago(n.at)}</div>${n.report || n.href ? `<a data-note="${n.id}" href="${noteHref(n)}" aria-label="Open ${n.report || 'Staff accounts'}">Open ${arrow}</a>` : ''}</li>`).join('')}</ul>`
       : empty('No notifications yet', 'Updates appear here when something changes.')) };
 }
 function readAll() {
@@ -360,7 +360,7 @@ function pageSettings() {
   const row = (id, title, text, control) => `<li><div><span id="${id}">${title}</span><p class="hint">${text}</p></div>${control}</li>`;
   const sw = (key, on, id) => `<button type="button" class="btn switch" role="switch" aria-checked="${on}" aria-labelledby="${id}" data-switch="${key}"><i aria-hidden="true"></i>${on ? 'On' : 'Off'}</button>`;
   return { title: 'Profile and settings', html: head('Profile and settings', 'Manage your account and preferences.') +
-    `<section class="card tint between"><div><h2>${esc(u.name)}</h2><p class="sub">${esc(u.email)} / ${ROLES[u.role]}</p></div><button type="button" class="btn" id="edit">Edit profile</button></section>
+    `<section class="card tint between"><div><h2>${esc(u.name)}</h2><p class="sub">${esc(u.email)}${u.username ? ' / ' + esc(u.username) : ''} / ${ROLES[u.role]}</p></div><button type="button" class="btn" id="edit">Edit profile</button></section>
     <h2>Account preferences</h2><ul class="prefs">${row('p-email', 'Email notifications', 'Your choice is saved. This demonstration does not send email.', sw('email', u.prefs.email, 'p-email'))}
     ${row('p-keys', 'Keyboard shortcuts', 'Press ? on any page to see the list.', sw('shortcuts', u.prefs.shortcuts, 'p-keys'))}
     ${row('p-pass', 'Change password', 'Use at least 8 characters.', '<button type="button" class="btn" id="pass" aria-labelledby="p-pass">Change</button>')}</ul>
@@ -376,10 +376,10 @@ function pageSettings() {
       b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'On' : 'Off';
     });
     $('#edit').onclick = async () => {
-      const rules = { 'e-name': rule.required('Enter your full name.'), 'e-email': v => (v.toLowerCase() === u.email ? '' : rule.emailFor(u.role, v)) || (db.users.some(x => x.id !== u.id && x.email === v.toLowerCase()) ? 'Another account uses this email.' : '') };
-      const r = await dialog({ title: 'Edit profile', confirm: 'Save changes', body: field({ id: 'e-name', label: 'Full name', value: u.name, required: true, max: 60, auto: 'name' }) + field({ id: 'e-email', label: 'Email', type: 'email', value: u.email, required: true, auto: 'email' }),
+      const rules = { 'e-name': rule.required('Enter your full name.') };
+      const r = await dialog({ title: 'Edit profile', confirm: 'Save changes', body: field({ id: 'e-name', label: 'Full name', value: u.name, required: true, max: 60, auto: 'name' }) + `<p class="hint">Your email, ${esc(u.email)}, was confirmed when you joined, so it cannot be changed here.${u.role === 'reporter' ? '' : ' An administrator can change it on the Staff accounts page.'}</p>`,
         onOpen: () => liveRules(rules),
-        onConfirm: async send => { if (!checkForm(rules)) return false; const name = $('#e-name').value.trim(), email = $('#e-email').value.trim().toLowerCase(); await send(() => { Object.assign(session.user, { name, email }); saveDb(); }); } });
+        onConfirm: async send => { if (!checkForm(rules)) return false; const name = $('#e-name').value.trim(); await send(() => { session.user.name = name; saveDb(); }); } });
       if (r === 'confirm') { render(true); toast('Profile updated.'); }
     };
     $('#pass').onclick = async () => {

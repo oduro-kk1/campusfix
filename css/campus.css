@@ -113,6 +113,7 @@ a.tile:active { transform: translateY(4px); box-shadow: none; }
 .cards { display: grid; gap: 10px; margin-top: 6px; }
 .cards.five { grid-template-columns: repeat(5, 1fr); }
 .cards.three { grid-template-columns: repeat(3, 1fr); }
+.cards.two { grid-template-columns: repeat(2, 1fr); }
 .cards label { border-radius: 10px; }
 .cards input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .face { display: grid; align-content: center; gap: 2px; min-height: 60px; height: 100%; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; font-size: 15px; transition: background-color .15s, border-color .15s; }
@@ -431,3 +432,18 @@ dialog:has(.plan) { width: min(680px, calc(100vw - 32px)); max-width: none; }
 .staff-note { margin-top: 28px; }
 @media (prefers-reduced-motion: no-preference) { .person.fresh { animation: fresh 1.6s ease-out; } }
 @keyframes fresh { from { background: #FFE9C4; border-color: var(--amber); } }
+
+/* Account requests, confirmation and the demo inbox */
+.person.asks { border-color: var(--amber); background: #FFF9EE; }
+.mail-card { max-width: 640px; margin: 14px 0; padding: 16px 18px; border: 1px solid var(--line); border-left: 5px solid var(--blue); border-radius: 10px; background: #fff; }
+.mail-card header { display: grid; gap: 2px; margin-bottom: 8px; } .mail-card header span { color: var(--muted); font-size: 14px; }
+.mail-card .code { margin: 8px 0; font-size: 30px; font-weight: 900; letter-spacing: .18em; color: var(--forest); }
+.mail-card .btn { margin-top: 6px; }
+.inbox-peek { margin-top: 26px; }
+#code { font-size: 24px; font-weight: 700; letter-spacing: .2em; }
+.steps-next { list-style: decimal; display: grid; gap: 10px; margin: 0 0 18px; padding-left: 22px; }
+.check-who { display: grid; gap: 8px; margin: 14px 0; padding: 14px 16px; border-radius: 10px; background: var(--off); }
+.check-who div { display: grid; grid-template-columns: 70px minmax(0, 1fr); } .check-who dt { color: var(--muted); } .check-who dd { font-weight: 700; }
+.demo > a { display: inline-flex; align-items: center; min-height: 44px; }
+.people + .notice { margin-top: 20px; }
+@media (max-width: 767px) { .agent.shut { flex-wrap: wrap; } .agent.shut p { flex: 1 1 0; } .agent.shut .btn { width: 100%; } }

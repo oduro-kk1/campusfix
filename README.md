@@ -6,7 +6,7 @@ Open `index.html` in a browser, or use the GitHub Pages link. There is nothing t
 
 - Reporters pin a fault on the map and add a photo.
 - Administrators assign technicians, with help from a rule-based assistant.
-- Administrators also create, edit and deactivate staff accounts. Only reporters can sign themselves up.
+- Administrators also create, edit and deactivate staff accounts. Students sign up with an @st.knust.edu.gh email and confirm it with a code; technicians send a request that an administrator approves. Emails are simulated in a demo inbox.
 - Technicians get directions, start the work and mark it resolved.
 
 This is a prototype. The people and reports are samples, data is saved only in the browser that made it, and sign-in is not secure. Do not enter a real password.

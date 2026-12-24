@@ -56,6 +56,8 @@ function makePlan(reports) {
 function suggestions(f) {
   const out = [];
   if (f.danger.length) { const r = f.danger[0]; out.push(['alert', `Check ${reportLink(r)} first`, `It mentions “${esc((r.title + ' ' + r.description).match(DANGER)[0].toLowerCase())}”, so it may be unsafe. Reported ${age(r)} ago at ${esc(r.location)}.`, `<a class="btn" href="#/app/reports/${r.id}">Open report</a>`]); }
+  const asks = requests();
+  if (asks.length) out.push(['plan', `${plural(asks.length, 'technician')} ${asks.length === 1 ? 'wants' : 'want'} to join`, `Check the name and email for ${esc(andList(asks.map(first)))}, then approve or decline.`, '<a class="btn go" href="#/app/staff">Review</a>']);
   if (f.free.length && !technicians().length) out.push(['plan', 'There are no active technicians', `${plural(f.free.length, 'report')} cannot be assigned until you add one.`, '<a class="btn go" href="#/app/staff">Add a technician</a>']);
   else if (f.free.length) out.push(['plan', `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician`, `The oldest has waited ${age(f.free[0])}. I matched each one by trade and workload.`, '<button type="button" class="btn go" data-agent="plan">Review my plan</button>']);
   if (f.slow.length) out.push(['clock', `${plural(f.slow.length, 'assigned job')} ${f.slow.length === 1 ? 'has' : 'have'} not been started`, `Given to ${esc(andList([...new Set(f.slow.map(r => first(userById(r.tech))))]))} at least a week ago.`, '<button type="button" class="btn" data-agent="remind">Send reminders</button>']);
@@ -76,8 +78,8 @@ const talk = []; // [question, answer] pairs, kept while logged in
 function briefing() {
   const u = session.user, f = facts(), news = sinceLast(u.id), h = new Date().getHours();
   const hello = `Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}, ${esc(first(u))}`;
-  if (sessionStorage.getItem('campusfix.brief') === 'off')
-    return `<section class="agent shut" aria-label="${AGENT}, your assistant">${face}<p><strong>${AGENT}</strong> ${f.free.length ? `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician.` : 'Every open report has a technician.'}</p><button type="button" class="btn" data-agent="show">Show briefing</button></section>`;
+  if (sessionStorage.getItem('campusfix.brief') !== 'on') // starts as one line at each login
+    return `<section class="agent shut" aria-label="${AGENT}, your assistant">${face}<p><strong>${AGENT}:</strong> ${f.free.length ? `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician.` : 'Every open report has a technician.'}${requests().length ? ` ${plural(requests().length, 'technician')} ${requests().length === 1 ? 'wants' : 'want'} to join.` : ''}</p><button type="button" class="btn" data-agent="show">Show briefing</button></section>`;
   const to = (href, n, text) => `<a href="#/app/reports?${href}">${n} ${text}</a>`;
   const tips = suggestions(f), team = technicians().map(t => [t, loadOf(t.id)]).sort((a, b) => b[1] - a[1]), most = Math.max(1, ...team.map(x => x[1]));
   return `<section class="agent" aria-labelledby="agent-title">
