@@ -1,0 +1,13 @@
+# CampusFix
+
+Report, track and resolve maintenance faults on the KNUST campus. Front-end prototype by Group 62.
+
+Open `index.html` in a browser, or use the GitHub Pages link. There is nothing to install.
+
+- Reporters pin a fault on the map and add a photo.
+- Administrators assign technicians, with help from a rule-based assistant.
+- Technicians get directions, start the work and mark it resolved.
+
+This is a prototype. The people and reports are samples, data is saved only in the browser that made it, and sign-in is not secure. Do not enter a real password.
+
+Map data © OpenStreetMap contributors, by way of OpenFreeMap. Imagery © Esri, Maxar, Earthstar Geographics.

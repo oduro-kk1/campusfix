@@ -1,0 +1,119 @@
+/* Routing, page chrome, keyboard shortcuts and cross-tab updates. */
+'use strict';
+
+const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
+const APP = {
+  overview: [pageOverview], help: [pageAppHelp], notifications: [pageNotifications], settings: [pageSettings],
+  report: [pageReport, 'reporter'], reports: [q => pageList(q, 'reports'), 'reporter', 'admin'],
+  assignments: [q => pageList(q, 'assignments'), 'admin'], analytics: [pageAnalytics, 'admin'], tasks: [q => pageList(q, 'tasks'), 'technician'],
+};
+let keepFocus = null, started = false, lastPath = null, listUrl = {};
+const lastList = base => listUrl[session.user.id + base] || '#/app/' + base;
+
+/* quiet: redraw in place without moving focus or scroll. */
+function render(quiet) {
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
+  const q = new URLSearchParams(query), parts = path.split('/');
+  const y = scrollY;
+  let page, html;
+  if (parts[0] === 'app') {
+    const user = session.user;
+    if (!user) return location.replace('#/login' + (parts[1] === 'report' ? '?next=report' : ''));
+    const route = Object.hasOwn(APP, parts[1]) && APP[parts[1]], allowed = route && (route.length === 1 || route.includes(user.role));
+    if (!allowed) page = pageMissing(undefined, 'This page does not exist in your workspace.', '#/app/overview', 'Go to overview');
+    else if (parts[2]) page = pageDetail(parts[2], parts[1]);
+    else {
+      page = route[0](q);
+      if (['reports', 'tasks', 'assignments'].includes(parts[1])) listUrl[user.id + parts[1]] = location.hash;
+    }
+    html = appLayout(parts[1], page.html);
+  } else {
+    if (session.user && ['login', 'signup'].includes(path)) return location.replace('#/app/overview');
+    page = Object.hasOwn(PUBLIC, path) ? PUBLIC[path](q) : pageMissing();
+    html = publicLayout(path, page.html);
+  }
+  maps.stop();
+  window.speechSynthesis?.cancel();
+  $('#root').innerHTML = html;
+  document.title = page.title + ' | CampusFix';
+  upgradeCards($('#root'));
+  page.mount?.();
+  if (path !== lastPath && !quiet) { $('#main').classList.add('enter'); countUp($('#main')); }
+  lastPath = path;
+  if (quiet) scrollTo(0, y);
+  else if (keepFocus) { scrollTo(0, y); $(keepFocus)?.focus(); }
+  else { scrollTo(0, 0); if (started) $('h1')?.focus({ preventScroll: true }); }
+  keepFocus = null; started = true;
+}
+/* Update counts around a page that holds unsaved typing. */
+function refreshChrome() {
+  if (!session.user || !$('.shell')) return;
+  const n = unreadCount();
+  $('[data-pop="pop-notes"]').textContent = `Notifications (${n})`;
+  $('#pop-notes').innerHTML = notesPop();
+  $$('a[href="#/app/notifications"] .num').forEach(s => { s.textContent = n; s.hidden = !n; });
+}
+const editing = () => $('dialog[open]') || $('#report, #contact, .auth') || document.activeElement?.matches('#search, #ask') || $('.pop:not([hidden])');
+const softRender = () => editing() ? refreshChrome() : render(true);
+
+function drawBanner() {
+  const simulated = sessionStorage.getItem('campusfix.offline') === '1';
+  $('#banner').innerHTML = net.lost ? `<p>${simulated ? 'Simulated lost connection.' : 'You are offline.'} You can keep typing, but changes will not be sent.</p>${simulated ? '<button type="button" class="link" data-action="reconnect">Reconnect</button>' : ''}` : here.demo ? '<p>Demo location is on. CampusFix is acting as if you are at Prempeh II Library.</p>' : '';
+}
+function toggleMenu(open) {
+  const b = $('.menu-btn'), s = $('#sheet');
+  if (!b || !s) return;
+  b.setAttribute('aria-expanded', open); b.textContent = open ? 'Close' : 'Menu'; s.hidden = !open;
+  document.body.classList.toggle('menu-open', open);
+}
+async function logout() {
+  const r = await dialog({ title: 'Log out of CampusFix?', body: '<p>You can sign in again with your university account.</p>', confirm: 'Log out' });
+  if (r === 'confirm') { $('#toasts').replaceChildren(); session.set(null); location.hash = '#/login'; }
+}
+const KEYS = [['/', 'Search the current list'], ['n', 'Report an issue', 'reporter'], ['o', 'Open Overview'], ['r', 'Open your reports or tasks'], ['a', 'Open Notifications'], ['?', 'Show this list'], ['Esc', 'Close a menu or dialog']];
+const showShortcuts = () => dialog({ title: 'Keyboard shortcuts', cancel: '', confirm: 'Done', body: `<dl class="keys">${KEYS.filter(k => !k[2] || k[2] === session.user.role).map(([k, t]) => `<div><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`).join('')}</dl><p class="hint">You can turn shortcuts off in Profile / Settings.</p>` });
+
+document.addEventListener('click', e => {
+  const noted = e.target.closest('[data-note]');
+  if (noted) { loadDb(); const n = db.notifications.find(x => x.id === noted.dataset.note); if (n) { n.read = true; saveDb(); } }
+  if (e.target.closest('.sheet a, .sheet button')) toggleMenu(false);
+  /* A link to the page already open does not fire hashchange, so redraw it here. */
+  const same = e.target.closest('a[href^="#/"]');
+  if (same && same.getAttribute('href') === location.hash) softRender();
+  const a = e.target.closest('[data-action]')?.dataset.action;
+  if (a === 'skip') { e.preventDefault(); $('h1')?.focus(); }
+  if (a === 'menu') toggleMenu($('.menu-btn').getAttribute('aria-expanded') !== 'true');
+  if (a === 'logout') logout();
+  if (a === 'read-all') readAll();
+  if (a === 'shortcuts') showShortcuts();
+  if (a === 'reconnect') { net.simulate(false); drawBanner(); const s = $('[data-switch="offline"]'); if (s) { s.setAttribute('aria-checked', false); s.lastChild.textContent = 'Off'; } toast('Connection restored.'); }
+});
+document.addEventListener('keydown', e => {
+  if ($('dialog[open]')) return;
+  if (e.key === 'Escape') {
+    if (closePop(true)) return;
+    if ($('.menu-btn')?.getAttribute('aria-expanded') === 'true') { toggleMenu(false); $('.menu-btn').focus(); }
+    return;
+  }
+  const u = session.user;
+  if (!u?.prefs.shortcuts || !location.hash.startsWith('#/app') || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input, textarea, select')) return;
+  const go = { o: 'overview', r: homeList(), a: 'notifications', n: u.role === 'reporter' && 'report' }[e.key.toLowerCase()];
+  if (e.key === '/' && $('#search')) { e.preventDefault(); $('#search').focus(); }
+  else if (e.key === '?') showShortcuts();
+  else if (go) { e.preventDefault(); location.hash = '#/app/' + go; }
+});
+/* Another tab changed the data: show it here, and announce anything new. */
+addEventListener('storage', e => {
+  if (e.key !== DB_KEY) return;
+  const known = new Set(db.notifications.map(n => n.id));
+  loadDb();
+  if (!session.user) { if (location.hash.startsWith('#/app')) render(); return; }
+  const fresh = myNotifications().find(n => !known.has(n.id) && !n.read);
+  softRender();
+  if (fresh) toast(fresh.text);
+});
+addEventListener('online', drawBanner);
+addEventListener('offline', drawBanner);
+addEventListener('hashchange', () => { document.body.classList.remove('menu-open'); $$('dialog[open]').forEach(d => $('[data-r="close"]', d).click()); render(); });
+drawBanner();
+render();
