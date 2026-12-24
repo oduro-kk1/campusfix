@@ -10,10 +10,11 @@ const openJobs = id => db.reports.filter(r => r.tech === id && r.status !== 'res
 /* ---------- Changes. Each checks the role again, as a real server must. ---------- */
 function adminOnly() { if (session.user?.role !== 'admin') throw new Error('Only an administrator can change staff accounts.'); }
 function emailTaken(email, except) { return db.users.some(u => u.id !== except && u.email === email.toLowerCase()); }
+function emailFits(role, email) { const problem = rule.emailFor(role, email); if (problem) throw new Error(problem); }
 function saveStaff(before) { if (!saveDb()) { db = JSON.parse(before); throw new Error('storage'); } }
 
 function addStaff({ name, email, role, trade, password }) {
-  adminOnly();
+  adminOnly(); emailFits(role, email);
   if (emailTaken(email)) throw new Error('Another account already uses this email.');
   const before = JSON.stringify(db), id = 'u' + Date.now();
   db.users.push({ id, name, email: email.toLowerCase(), password, role, ...(role === 'technician' && { trade }), prefs: { email: true, shortcuts: true } });
@@ -25,6 +26,7 @@ function editStaff(id, { name, email, trade }) {
   adminOnly();
   if (emailTaken(email, id)) throw new Error('Another account already uses this email.');
   const before = JSON.stringify(db), u = userById(id);
+  if (email.toLowerCase() !== u.email) emailFits(u.role, email);
   Object.assign(u, { name, email: email.toLowerCase() }, u.role === 'technician' && { trade });
   saveStaff(before);
 }
@@ -77,13 +79,14 @@ function pageStaff() {
 }
 const backTo = id => { render(true); const p = document.getElementById('p-' + id); p?.classList.add('fresh'); $('button', p || document)?.focus({ preventScroll: true }); p?.scrollIntoView({ block: 'nearest' }); };
 
+const emailHint = role => role === 'technician' ? 'A personal email is fine. They log in with it.' : role === 'admin' ? 'Must be a KNUST email, ending in st.knust.edu.gh or knust.edu.gh.' : 'Technicians can use a personal email. Administrators need a KNUST one.';
 /* One form for adding and editing. The trade question only appears for technicians. */
 async function staffForm(u) {
   const role = () => u ? u.role : $('#s-role').value;
   const rules = {
     ...(!u && { 's-role': rule.required('Choose a role.') }),
     's-name': rule.required('Enter their full name.'),
-    's-email': v => rule.email(v) || (emailTaken(v, u?.id) ? 'Another account already uses this email.' : ''),
+    's-email': v => (v.toLowerCase() === u?.email ? '' : rule.emailFor(role(), v)) || (emailTaken(v, u?.id) ? 'Another account already uses this email.' : ''),
     's-trade': v => role() === 'technician' && !v ? 'Choose a trade.' : '',
     ...(!u && { 's-password': rule.newPassword }),
   };
@@ -91,12 +94,12 @@ async function staffForm(u) {
   let id = u?.id, name;
   const res = await dialog({ title: u ? 'Edit staff account' : 'Add staff', confirm: u ? 'Save changes' : 'Create account', busyLabel: u ? 'Saving…' : 'Creating…',
     body: (u ? '' : cards({ id: 's-role', label: 'Role', options: [['technician', '<strong>Technician</strong><small>Sees and repairs the jobs assigned to them</small>'], ['admin', '<strong>Administrator</strong><small>Sees every report and manages staff</small>']] })) +
-      field({ id: 's-name', label: 'Full name', value: u?.name, required: true, max: 60, auto: 'off' }) + field({ id: 's-email', label: 'University email', type: 'email', value: u?.email, required: true, auto: 'off' }) +
+      field({ id: 's-name', label: 'Full name', value: u?.name, required: true, max: 60, auto: 'off' }) + field({ id: 's-email', label: 'Email', type: 'email', value: u?.email, required: true, auto: 'off', hint: emailHint(u?.role) }) +
       `<div id="trade-part" ${u?.role === 'technician' ? '' : 'hidden'}>${trade}</div>` +
       (u ? '' : field({ id: 's-password', label: 'Temporary password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Give it to them yourself: this demonstration does not send email.' }) + '<label class="check"><input type="checkbox" data-show="s-password"> Show password</label>'),
     onOpen: d => {
       liveRules(rules); showPasswords(d);
-      if (!u) $('#s-role').addEventListener('change', () => { $('#trade-part').hidden = role() !== 'technician'; });
+      if (!u) $('#s-role').addEventListener('change', () => { $('#trade-part').hidden = role() !== 'technician'; $('#s-email-hint').textContent = emailHint(role()); const m = $('#s-email'); if (m.value) setError('s-email', rules['s-email'](m.value.trim())); });
     },
     onConfirm: async send => {
       if (!checkForm(rules)) return false;

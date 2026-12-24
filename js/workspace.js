@@ -376,7 +376,7 @@ function pageSettings() {
       b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'On' : 'Off';
     });
     $('#edit').onclick = async () => {
-      const rules = { 'e-name': rule.required('Enter your full name.'), 'e-email': v => rule.email(v) || (db.users.some(x => x.id !== u.id && x.email === v.toLowerCase()) ? 'Another account uses this email.' : '') };
+      const rules = { 'e-name': rule.required('Enter your full name.'), 'e-email': v => (v.toLowerCase() === u.email ? '' : rule.emailFor(u.role, v)) || (db.users.some(x => x.id !== u.id && x.email === v.toLowerCase()) ? 'Another account uses this email.' : '') };
       const r = await dialog({ title: 'Edit profile', confirm: 'Save changes', body: field({ id: 'e-name', label: 'Full name', value: u.name, required: true, max: 60, auto: 'name' }) + field({ id: 'e-email', label: 'Email', type: 'email', value: u.email, required: true, auto: 'email' }),
         onOpen: () => liveRules(rules),
         onConfirm: async send => { if (!checkForm(rules)) return false; const name = $('#e-name').value.trim(), email = $('#e-email').value.trim().toLowerCase(); await send(() => { Object.assign(session.user, { name, email }); saveDb(); }); } });

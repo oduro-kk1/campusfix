@@ -65,7 +65,8 @@ function liveRules(rules) {
 }
 const rule = {
   required: message => v => v ? '' : message,
-  email: v => !v ? 'Enter your university email.' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter an email like ama@example.edu.',
+  email: v => !v ? 'Enter an email address.' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter a full email, like name@st.knust.edu.gh.',
+  emailFor: (role, v) => rule.email(v) || (role === 'technician' || knustEmail(v) ? '' : 'Use a KNUST email, ending in st.knust.edu.gh or knust.edu.gh.'),
   newPassword: (_, v) => v.length >= 8 ? '' : 'Use at least 8 characters.',
 };
 document.addEventListener('input', e => {
@@ -247,7 +248,7 @@ const FAQ = [
   ['How do I track a report?', 'Open My reports and choose the report. Its page shows the current status and everything that has happened so far. You also get a notification each time the status changes.'],
   ['Who will repair my issue?', 'A facility manager reviews each report and assigns it to a maintenance technician with the right skills. The report shows who it was assigned to.'],
   ['What do the statuses mean?', 'Pending means the report has been received and work has not started. In progress means a technician is working on it. Resolved means the repair is finished.'],
-  ['How do technicians and administrators get an account?', 'An administrator creates it on the Staff accounts page and gives them a temporary password. Everyone uses the same log in page.'],
-  ['I forgot my password. What should I do?', 'Choose Forgot password? on the log in page and enter your university email.'],
+  ['How do technicians and administrators get an account?', 'An administrator creates it on the Staff accounts page and gives them a temporary password. Administrators need a KNUST email, but technicians can use a personal one. Everyone uses the same log in page.'],
+  ['I forgot my password. What should I do?', 'Choose Forgot password? on the log in page and enter the email you log in with.'],
 ];
 const faqHtml = () => `<div class="faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`;

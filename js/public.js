@@ -90,8 +90,8 @@ function goAfterLogin(user, next, loc) {
 function pageLogin(q) {
   const demo = [['ama', 'Reporter'], ['kwame', 'Technician'], ['admin', 'Administrator']];
   const rules = { email: rule.email, password: rule.required('Enter your password.') };
-  const page = authPage('Log in', 'Use your university account.', `<form novalidate id="login">
-    ${field({ id: 'email', label: 'University email', type: 'email', required: true, auto: 'username' })}
+  const page = authPage('Log in', 'Students, staff and technicians all log in here.', `<form novalidate id="login">
+    ${field({ id: 'email', label: 'Email', type: 'email', required: true, auto: 'username' })}
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'current-password' })}
     <div class="between"><label class="check"><input type="checkbox" data-show="password"> Show password</label><a href="#/forgot-password"><strong>Forgot password?</strong></a></div>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Log in</button></form>
@@ -123,10 +123,10 @@ function showPasswords(root = document) {
   $$('[data-show]', root).forEach(c => c.onchange = () => c.dataset.show.split(' ').forEach(id => { document.getElementById(id).type = c.checked ? 'text' : 'password'; }));
 }
 function pageSignup() {
-  const rules = { name: rule.required('Enter your full name.'), email: v => rule.email(v) || (db.users.some(u => u.email === v.toLowerCase()) ? 'An account already uses this email. Log in instead.' : ''), password: rule.newPassword };
+  const rules = { name: rule.required('Enter your full name.'), email: v => rule.emailFor('reporter', v) || (db.users.some(u => u.email === v.toLowerCase()) ? 'An account already uses this email. Log in instead.' : ''), password: rule.newPassword };
   const page = authPage('Create account', 'Register as a reporter.', `<form novalidate id="signup">
     ${field({ id: 'name', label: 'Full name', required: true, auto: 'name', max: 60 })}
-    ${field({ id: 'email', label: 'University email', type: 'email', required: true, auto: 'username' })}
+    ${field({ id: 'email', label: 'KNUST email', type: 'email', required: true, auto: 'username', hint: 'Your student or staff email, ending in st.knust.edu.gh or knust.edu.gh.' })}
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. This is a demonstration, so do not reuse a real password.' })}
     <label class="check"><input type="checkbox" data-show="password"> Show password</label>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Create account</button></form>
@@ -142,7 +142,7 @@ function pageSignup() {
 }
 function pageForgot() {
   const page = authPage('Forgot password', 'Enter the email linked to your account.', `<form novalidate id="forgot">
-    ${field({ id: 'email', label: 'University email', type: 'email', required: true, auto: 'username' })}
+    ${field({ id: 'email', label: 'Email', type: 'email', required: true, auto: 'username' })}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Send reset link</button></form><p><a href="#/login">Back to log in</a></p>`);
   page.mount = () => {
     liveRules({ email: rule.email });

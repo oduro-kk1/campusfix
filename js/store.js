@@ -11,10 +11,15 @@ const HOUR = 3600e3, DAY = 24 * HOUR;
 /* Names used before the real buildings were added; saved reports are moved over. */
 const RENAMED = {'Library': 'Prempeh II Library', 'Science Block': 'Aboagye Menyeh Complex', 'Lecture Hall 1': 'E.O. Asare Auditorium', 'Lecture Hall 2': 'Saarah Mensah Auditorium', 'Engineering Block': 'Petroleum Building', 'Administration Block': 'University Administration Building', 'Computer Lab': 'KNUST Library Mall', 'Student Centre': 'Michael Nyame Social Centre', 'Hall of Residence A': 'Unity Hall', 'Sports Complex': 'Hale and Hearty Sports Facility'};
 
+/* Technicians are often outside workers, so they may use any email. Everyone else needs a KNUST one.
+   example.edu is allowed because the sample accounts use it. */
+const knustEmail = v => /@(?:(?:[a-z0-9-]+\.)*knust\.edu\.gh|example\.edu)$/i.test(v);
+const personalEmail = name => name.toLowerCase().replace(' ', '.') + '@example.com';
+
 function seed() {
   const now = Date.now();
   const u = (id, name, role, trade) =>
-    ({ id, name, email: id + '@example.edu', password: 'campus123', role, trade, prefs: { email: true, shortcuts: true } });
+    ({ id, name, email: role === 'technician' ? personalEmail(name) : id + '@example.edu', password: 'campus123', role, trade, prefs: { email: true, shortcuts: true } });
   const users = [
     u('ama', 'Ama Mensah', 'reporter'), u('kofi', 'Kofi Addo', 'reporter'), u('akosua', 'Akosua Frimpong', 'reporter'),
     u('admin', 'Abena Sarpong', 'admin'),
@@ -77,6 +82,7 @@ let db;
 function loadDb() {
   try { db = JSON.parse(localStorage.getItem(DB_KEY)); } catch { db = null; }
   if (!db || !db.reports) { db = seed(); saveDb(); }
+  db.users.forEach(u => { if (['kwame', 'efua', 'kojo'].includes(u.id) && u.email === u.id + '@example.edu') u.email = personalEmail(u.name); }); // sample technicians saved before this rule
   db.reports.forEach(r => { r.location = RENAMED[r.location] || r.location; });
 }
 function saveDb() {

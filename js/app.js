@@ -67,7 +67,7 @@ function toggleMenu(open) {
   document.body.classList.toggle('menu-open', open);
 }
 async function logout() {
-  const r = await dialog({ title: 'Log out of CampusFix?', body: '<p>You can sign in again with your university account.</p>', confirm: 'Log out' });
+  const r = await dialog({ title: 'Log out of CampusFix?', body: '<p>You can sign in again at any time.</p>', confirm: 'Log out' });
   if (r === 'confirm') { $('#toasts').replaceChildren(); session.set(null); location.hash = '#/login'; }
 }
 const KEYS = [['/', 'Search the current list'], ['n', 'Report an issue', 'reporter'], ['o', 'Open Overview'], ['r', 'Open your reports or tasks'], ['a', 'Open Notifications'], ['?', 'Show this list'], ['Esc', 'Close a menu or dialog']];
