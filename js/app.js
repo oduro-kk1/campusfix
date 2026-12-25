@@ -5,7 +5,7 @@ const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: 
 const APP = {
   overview: [pageOverview], help: [pageAppHelp], notifications: [pageNotifications], settings: [pageSettings],
   report: [pageReport, 'reporter'], reports: [q => pageList(q, 'reports'), 'reporter', 'admin'],
-  assignments: [q => pageList(q, 'assignments'), 'admin'], analytics: [pageAnalytics, 'admin'], staff: [pageStaff, 'admin'], tasks: [q => pageList(q, 'tasks'), 'technician'],
+  assignments: [q => pageList(q, 'assignments'), 'admin'], analytics: [pageAnalytics, 'admin'], summary: [pageSummary, 'admin'], staff: [pageStaff, 'admin'], tasks: [q => pageList(q, 'tasks'), 'technician'],
 };
 let keepFocus = null, started = false, lastPath = null, listUrl = {};
 const lastList = base => listUrl[session.user.id + base] || '#/app/' + base;
@@ -76,6 +76,7 @@ function render(quiet) {
   else { scrollTo(0, 0); if (started) $('h1')?.focus({ preventScroll: true }); }
   keepFocus = null; started = true;
   drawFab(path, quiet);
+  if (!quiet) nudge();
 }
 /* Update counts around a page that holds unsaved typing. */
 function refreshChrome() {
@@ -85,7 +86,7 @@ function refreshChrome() {
   $('#pop-notes').innerHTML = notesPop();
   $$('a[href="#/app/notifications"] .num').forEach(s => { s.textContent = n; s.hidden = !n; });
 }
-const editing = () => $('dialog[open]') || $('#report, #contact, .auth') || document.activeElement?.matches('#search, #ask') || $('.pop:not([hidden])');
+const editing = () => $('dialog[open]') || $('#report, #contact, .auth') || document.activeElement?.matches('#search, #ask') || $('.pop:not([hidden])') || document.activeElement?.closest('#rec-set');
 const softRender = () => editing() ? refreshChrome() : render(true);
 
 function drawBanner() {

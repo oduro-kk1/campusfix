@@ -3,7 +3,7 @@
 
 const NAV = {
   reporter: [['overview', 'Overview'], ['report', 'Report an issue'], ['reports', 'My reports'], ['notifications', 'Notifications'], ['help', 'Help']],
-  admin: [['overview', 'Overview'], ['reports', 'Reports'], ['assignments', 'Assignments'], ['analytics', 'Analytics'], ['staff', 'Staff accounts'], ['notifications', 'Notifications']],
+  admin: [['overview', 'Overview'], ['reports', 'Reports'], ['assignments', 'Assignments'], ['analytics', 'Analytics'], ['summary', 'Summary'], ['staff', 'Staff accounts'], ['notifications', 'Notifications']],
   technician: [['overview', 'Overview'], ['tasks', 'My tasks'], ['notifications', 'Notifications'], ['help', 'Help']],
 };
 const homeList = () => session.user.role === 'technician' ? 'tasks' : 'reports';
@@ -35,7 +35,7 @@ const noteHref = n => n.href || (n.report ? `#/app/${homeList()}/${n.report}` : 
 /* ---------- Shared pieces ---------- */
 function table(rows, base, showTech) {
   return `<ul class="list">${rows.map(r => `<li><a class="item" data-loc="${esc(r.location)}" href="#/app/${base}/${r.id}"><span class="mark ${r.status}">${icon(r.category)}</span>
-    <span class="what"><strong>${esc(r.title)}</strong><span>${r.id} / ${esc(placeName(r))}${showTech ? ` / ${r.tech ? esc(userById(r.tech).name) : 'Not assigned'}` : ''}</span></span><span class="end">${badge(r)}${ago(r.at)}</span></a></li>`).join('')}</ul>`;
+    <span class="what"><strong>${esc(r.title)}</strong><span>${r.id} / ${esc(placeName(r))}${showTech ? ` / ${r.tech ? esc(userById(r.tech).name) : 'Not assigned'}` : ''}</span></span><span class="end">${badge(r)}${dueChip(r) || ago(r.at)}</span></a></li>`).join('')}</ul>`;
 }
 /* What the map card says about one building. */
 const placeCard = (rs, base) => loc => {
@@ -58,11 +58,11 @@ function pageOverview() {
   const link = s => `#/app/${base}?status=${s}`;
   let html = head('Overview', 'Here is the latest activity for your workspace.', u.role === 'reporter' ? newButton : '');
   if (u.role === 'technician') {
-    const todo = newest(rs.filter(r => r.status !== 'resolved')).sort((a, b) => (b.status === 'progress') - (a.status === 'progress'));
-    html += safetyNote() + tiles([['Assigned', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Completed', count(rs, 'resolved'), link('resolved')]]) +
+    const todo = rs.filter(r => r.status !== 'resolved').sort(byDue);
+    html += dueStrip() + safetyNote() + tiles([['Assigned', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Completed', count(rs, 'resolved'), link('resolved')]]) +
       withMap('<h2>Tasks requiring attention</h2>' + (todo.length ? table(todo.slice(0, 6), base) : empty('You are up to date', 'New assignments will appear here.')), 'Tap a building to see its tasks');
   } else {
-    if (u.role === 'admin') html += briefing();
+    if (u.role === 'admin') html += briefing() + dueStrip();
     html += tiles([[u.role === 'admin' ? 'All reports' : 'My reports', rs.length, `#/app/${base}`], ['Pending', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Resolved', count(rs, 'resolved'), link('resolved')]]);
     html += withMap(rs.length ? `<div class="between"><h2>Recent reports</h2><a href="#/app/${base}"><strong>View all reports ${arrow}</strong></a></div>` + table(newest(rs).slice(0, 5), base)
       : empty('No reports yet', 'When you report a fault, you can follow it from here.', newButton), 'Tap a building to see its reports');
@@ -72,14 +72,14 @@ function pageOverview() {
 
 /* ---------- Report lists ---------- */
 let listMap = false; // small screens: is the map open above the list?
-const SORTS = { newest: 'Newest first', oldest: 'Oldest first', status: 'Status' };
+const SORTS = { due: 'Deadline', newest: 'Newest first', oldest: 'Oldest first', status: 'Status' };
 function pageList(q, kind) {
   const u = session.user, tech = kind === 'tasks', assign = kind === 'assignments';
   const title = { tasks: 'My tasks', assignments: 'Assignments', reports: u.role === 'admin' ? 'Reports' : 'My reports' }[kind];
   const all = assign ? db.reports.filter(r => r.tech) : visibleReports();
   const get = k => q.get(k) || '';
   const url = changes => { const n = new URLSearchParams(q); for (const [k, v] of Object.entries(changes)) v ? n.set(k, v) : n.delete(k); return `#/app/${kind}${n.size ? '?' + n : ''}`; };
-  const base = assign ? 'assignments' : kind;
+  const base = assign ? 'assignments' : kind, usual = tech ? 'due' : 'newest', sort = SORTS[get('sort')] ? get('sort') : usual; // technicians see what is due first
   const tabs = [['', 'All'], ['pending', tech ? 'Assigned' : 'Pending'], ['progress', 'In progress'], ['resolved', tech ? 'Completed' : 'Resolved']];
   const filterFields = () => field({ id: 'f-location', label: 'Location', placeholder: 'All locations', options: [OUTDOORS, ...LOCATIONS], value: get('location') }) +
     field({ id: 'f-category', label: 'Category', placeholder: 'All categories', options: CATEGORIES, value: get('category') }) +
@@ -88,12 +88,13 @@ function pageList(q, kind) {
   const results = () => {
     const s = get('q').trim().toLowerCase(), order = Object.keys(STATUS);
     let rs = all.filter(r => (!get('status') || r.status === get('status')) && (!get('location') || r.location === get('location')) &&
-      (!get('category') || r.category === get('category')) && (!get('assigned') || (get('assigned') === 'yes') === !!r.tech) && (!get('tech') || r.tech === get('tech')) &&
+      (!get('category') || r.category === get('category')) && (!get('late') || isLate(r)) && (!get('assigned') || (get('assigned') === 'yes') === !!r.tech) && (!get('tech') || r.tech === get('tech')) &&
       (!s || [r.id, r.title, fullLocation(r), r.category, r.description].join(' ').toLowerCase().includes(s)));
     rs = newest(rs);
-    if (get('sort') === 'oldest') rs.reverse();
-    if (get('sort') === 'status') rs.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-    const chips = [['location', get('location')], ['category', get('category')], ['assigned', get('assigned') && (get('assigned') === 'no' ? 'Not assigned' : 'Assigned')], ['tech', get('tech') && userById(get('tech'))?.name]].filter(c => c[1]);
+    if (sort === 'due') rs.sort(byDue);
+    if (sort === 'oldest') rs.reverse();
+    if (sort === 'status') rs.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    const chips = [['late', get('late') && 'Overdue'], ['location', get('location')], ['category', get('category')], ['assigned', get('assigned') && (get('assigned') === 'no' ? 'Not assigned' : 'Assigned')], ['tech', get('tech') && userById(get('tech'))?.name]].filter(c => c[1]);
     const noun = tech ? 'task' : 'report';
     return `<div class="result-line"><p role="status">${rs.length === all.length ? plural(rs.length, noun) : `Showing ${rs.length} of ${plural(all.length, noun)}`}</p>
       ${chips.map(([k, v]) => `<a class="chip" href="${url({ [k]: '' })}" aria-label="Remove filter ${esc(v)}">${esc(v)} <span aria-hidden="true">×</span></a>`).join('')}</div>` +
@@ -105,7 +106,7 @@ function pageList(q, kind) {
     <div class="tools"><label class="sr" for="search">Search ${tech ? 'tasks' : 'reports'}</label><input type="search" id="search" placeholder="Search ${tech ? 'tasks' : 'reports'}..." value="${esc(get('q'))}">
       <div class="anchor"><button type="button" class="btn" data-pop="pop-filter" aria-expanded="false">Filters ${chevron}</button>
       <form class="pop filter" id="pop-filter" hidden>${filterFields()}<div class="between"><a href="${url({ location: '', category: '', assigned: '', tech: '' })}">Clear</a><button class="btn primary">Apply filters</button></div></form></div>
-      <div><label class="sr" for="sort">Sort by</label><select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${k === (get('sort') || 'newest') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div><label class="sr" for="sort">Sort by</label><select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <button type="button" class="btn map-toggle" id="map-toggle" aria-expanded="${listMap}">${listMap ? 'Hide map' : 'Show map'}</button></div>
     ${withMap(`<div id="results">${results()}</div>`, 'Tap a building to filter the list')}`,
   mount() {
@@ -124,7 +125,7 @@ function pageList(q, kind) {
       $('#results').innerHTML = results();
       $$('.tabs a').forEach((a, i) => { a.href = url({ status: tabs[i][0] }); });
     });
-    $('#sort').addEventListener('change', e => { keepFocus = '#sort'; location.hash = url({ sort: e.target.value === 'newest' ? '' : e.target.value }); });
+    $('#sort').addEventListener('change', e => { keepFocus = '#sort'; location.hash = url({ sort: e.target.value === usual ? '' : e.target.value }); });
     $('#pop-filter').addEventListener('submit', e => {
       e.preventDefault();
       const next = url(Object.fromEntries($$('select', e.target).map(s => [s.id.slice(2), s.value])));
@@ -291,19 +292,20 @@ function pageDetail(id, base) {
   const resolved = r.status === 'resolved';
   let acts = '', hint = '';
   if (u.role === 'admin') {
-    acts = `<button type="button" class="btn ${r.tech ? '' : 'primary'}" id="assign" ${resolved ? 'disabled' : ''}>${r.tech ? 'Change technician' : 'Assign technician'}</button><button type="button" class="btn ${r.tech ? 'primary' : ''}" id="status">Update status</button>`;
+    acts = `<button type="button" class="btn ${r.tech ? '' : 'primary'}" id="assign" ${resolved ? 'disabled' : ''}>${r.tech ? 'Change technician' : 'Assign technician'}</button><button type="button" class="btn ${r.tech ? 'primary' : ''}" id="status">Update status</button>${r.tech && !resolved ? `<button type="button" class="btn" id="deadline">${r.due ? 'Change' : 'Set'} deadline</button>` : ''}`;
     if (resolved) hint = 'This report is resolved. Update the status to reopen it.';
   }
   if (u.role === 'technician') {
     acts = (r.status === 'pending' ? '<button type="button" class="btn primary" id="start">Start work</button>' : `<button type="button" class="btn" id="note">Add work note</button>`) +
+      (r.due && !r.ask && !resolved ? '<button type="button" class="btn" id="more-time">Ask for more time</button>' : '') +
       `<button type="button" class="btn ${r.status === 'pending' ? '' : 'primary'}" id="resolve" ${r.status === 'progress' ? '' : 'disabled'}>Mark resolved</button>`;
     if (r.status === 'pending') hint = 'Start work before marking this task resolved.';
   }
   const pic = (p, alt) => `<a class="pic" href="${p.data}" download="${esc(p.name)}"><img src="${p.data}" alt="${alt}"></a>`;
   return { title: `${r.title} ${r.id}`, html: `<a class="back" href="${lastList(base)}"><span aria-hidden="true">&lt;</span> Back to ${u.role === 'reporter' ? 'my reports' : 'list'}</a>
     ${head(esc(r.title), `${r.id} / Submitted ${fmtDate(r.at)}`, badge(r))}
-    <div class="case"><div>${tracker(r)}<div class="detail"><section class="card"><h2>Issue details</h2><dl>${row('Location', esc(fullLocation(r)))}${row('Category', r.category)}${row('Description', esc(r.description))}
-      ${u.role === 'reporter' ? '' : row('Reported by', esc(userById(r.reporter)?.name || 'Unknown'))}${row('Assigned to', r.tech ? esc(userById(r.tech).name) : 'Not assigned')}${r.photo ? row('Photo', pic(r.photo, 'Photo of the fault')) : ''}</dl></section>
+    <div class="case"><div>${tracker(r)}${askPanel(r)}<div class="detail"><section class="card"><h2>Issue details</h2><dl>${row('Location', esc(fullLocation(r)))}${row('Category', r.category)}${row('Description', esc(r.description))}
+      ${u.role === 'reporter' ? '' : row('Reported by', esc(userById(r.reporter)?.name || 'Unknown'))}${row('Assigned to', r.tech ? esc(userById(r.tech).name) : 'Not assigned')}${dueRow(r)}${r.photo ? row('Photo', pic(r.photo, 'Photo of the fault')) : ''}</dl></section>
     <section class="card tint"><h2>Activity</h2><ol class="activity">${[...r.activity].reverse().map(a =>
       `<li><strong>${a.type}</strong><span>${esc(a.text)}${a.note ? '. ' + esc(a.note) : ''}</span>${a.photo ? pic(a.photo, 'Photo of the completed repair') : ''}${ago(a.at)}</li>`).join('')}</ol></section></div>
     </div>${mapSlot()}</div>
@@ -313,6 +315,7 @@ function pageDetail(id, base) {
     maps.mount(mapState);
     const on = (sel, fn) => $(sel)?.addEventListener('click', fn);
     const finish = (message, undo) => { render(true); $('.page-head .badge')?.classList.add('stamped'); toast(message, undo && revert(undo)); };
+    mountDeadlines(r, finish);
     on('#assign', async () => {
       if (!technicians().length) { await dialog({ title: 'No active technicians', body: '<p>Add a technician on the <a href="#/app/staff">Staff accounts</a> page, then assign this report.</p>', cancel: 'Close' }); return; }
       const load = t => db.reports.filter(x => x.tech === t.id && x.status !== 'resolved').length;
@@ -320,10 +323,10 @@ function pageDetail(id, base) {
       const opts = technicians().sort((a, b) => fits(b) - fits(a)).map(t => [t.id, `<strong>${esc(t.name)}</strong><small>${t.trade}${t.id === r.tech ? ', current' : fits(t) ? ', best match' : ''}</small><small class="load"><i style="width:${Math.min(100, load(t) * 12)}%"></i>${plural(load(t), 'open task')}</small>`, t.id === r.tech]);
       let undo, name;
       const res = await dialog({ title: 'Assign technician', confirm: 'Assign', busyLabel: 'Assigning…',
-        body: cards({ id: 'tech', label: 'Technician', options: opts, hint: `This is ${/^[AEIOU]/.test(r.category) ? 'an' : 'a'} ${r.category.toLowerCase()} fault.` }),
+        body: cards({ id: 'tech', label: 'Technician', options: opts, hint: `This is ${/^[AEIOU]/.test(r.category) ? 'an' : 'a'} ${r.category.toLowerCase()} fault.` }) + dueFields(r), onOpen: mountDue,
         onConfirm: async send => {
-          if (!checkForm({ tech: rule.required('Select a technician.') })) return false;
-          const t = $('#tech').value; name = userById(t).name; undo = await send(() => assignReport(id, t));
+          if (!checkForm({ tech: rule.required('Select a technician.'), ...dueRules() })) return false;
+          const t = $('#tech').value; name = userById(t).name; const when = readDue(r); undo = await send(() => assignReport(id, t, when));
         } });
       if (res === 'confirm') finish(`${name} has been notified.${r.status === 'pending' ? ' The report stays pending until work begins.' : ''}`, undo);
     });
@@ -371,7 +374,7 @@ function pageAnalytics(q) {
   const rs = db.reports.filter(r => pick === 'all' || r.at >= Date.now() - pick * DAY);
   const cats = CATEGORIES.map(c => [c, rs.filter(r => r.category === c).length]).filter(([c, n]) => n || c !== 'Other').sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ...cats.map(c => c[1]));
-  return { title: 'Analytics', html: head('Maintenance analytics', 'Monitor reporting activity and repair outcomes.', `<div><label class="sr" for="range">Reporting period</label><select id="range">${['7', '30', '90', 'all'].map(k => `<option value="${k}" ${k === pick ? 'selected' : ''}>${ranges[k]}</option>`).join('')}</select></div>`) +
+  return { title: 'Analytics', html: head('Maintenance analytics', 'Monitor reporting activity and repair outcomes.', `<div><label class="sr" for="range">Reporting period</label><select id="range">${['7', '30', '90', 'all'].map(k => `<option value="${k}" ${k === pick ? 'selected' : ''}>${ranges[k]}</option>`).join('')}</select><a class="btn" href="#/app/summary${pick === 'all' ? '' : '?period=' + pick}">Print a summary</a></div>`) +
     tiles([['Total reports', rs.length], ['Pending', count(rs, 'pending')], ['In progress', count(rs, 'progress')], ['Resolved', count(rs, 'resolved')]]) +
     withMap(`<div class="between"><h2>Reports by category</h2></div>${rs.length ? `<ul class="bars">${cats.map(([c, n]) => `<li><a href="#/app/reports?category=${c}" aria-label="${c}: ${plural(n, 'report')}, ${Object.keys(STATUS).map(s => count(rs.filter(r => r.category === c), s) + ' ' + STATUS[s].toLowerCase()).join(', ')}">${icon(c)}<span>${c}</span><span class="bar">${Object.keys(STATUS).map(s => { const k = count(rs.filter(r => r.category === c), s); return k ? `<i class="${s}" style="width:${k / top * 100}%">${k}</i>` : ''; }).join('')}</span><strong>${n}</strong></a></li>`).join('')}</ul><ul class="legend flat"><li class="pending">Pending</li><li class="progress">In progress</li><li class="resolved">Resolved</li></ul>` : '<p>No reports were submitted in this period.</p>'}`, 'Tap a building to see its reports'),
   mount() { maps.mount({ counts: tally(rs), reports: rs, card: placeCard(rs, 'reports'), key: 'analytics' }); $('#range').onchange = e => { keepFocus = '#range'; location.hash = '#/app/analytics?range=' + e.target.value; }; } };

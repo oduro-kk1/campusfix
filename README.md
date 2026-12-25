@@ -4,6 +4,8 @@ Report, track and resolve maintenance faults on the KNUST campus. A course proje
 
 - Reporters pin a fault on the map and add a photo, indoors or outdoors (street lights, benches, walkways).
 - Administrators assign technicians, with help from a rule-based assistant, and manage staff accounts.
+- Administrators print or save a maintenance summary for any period: finished, in progress and waiting. Reporters are never named in it.
+- Each assigned job has a deadline set by urgency. Technicians can ask for more time, and overdue jobs are flagged.
 - Technicians get directions, start the work and mark it resolved with a photo of the repair.
 - Students sign up with an @st.knust.edu.gh email and confirm it with an emailed code. Technicians send a request that an administrator approves. A forgotten password is reset with an emailed code.
 - Everyone agrees to terms and conditions for their role.

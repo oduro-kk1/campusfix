@@ -54,12 +54,21 @@ function postgres(pool) {
   };
 }
 
+/* On Windows another program, such as antivirus, can hold a file for a moment. Try for about a second before giving up. */
+async function swap(from, to) {
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(from, to); }
+    catch (e) { if (i >= 20 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; }
+    await new Promise(r => setTimeout(r, 50));
+  }
+}
+
 function file(dir) {
   const at = path.join(dir, 'db.json'), photos = path.join(dir, 'photos');
   fs.mkdirSync(photos, { recursive: true });
   return {
     async load() { return fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : null; },
-    async commit(old, now) { fs.writeFileSync(at + '.new', JSON.stringify(now)); fs.renameSync(at + '.new', at); return true; },
+    async commit(old, now) { fs.writeFileSync(at + '.new', JSON.stringify(now)); await swap(at + '.new', at); return true; },
     async putPhoto(id, data) { fs.writeFileSync(path.join(photos, id), data); },
     async getPhoto(id) { const p = path.join(photos, id); return /^[\w-]+$/.test(id) && fs.existsSync(p) ? fs.readFileSync(p) : null; },
   };

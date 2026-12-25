@@ -143,6 +143,33 @@ test('undo works once, for the same person, and not over someone else’s change
   await assert.rejects(boss.do('undo', { token: undo }), /changed since/);
 });
 
+test('deadlines follow urgency, can be extended, and warn people once', async t => {
+  const s = await start(t), boss = s.phone(), kwame = s.phone(), ama = s.phone(), efua = s.phone(), DAY = 864e5;
+  await boss.login('admin@example.edu'); await kwame.login('kwame.boateng'); await ama.login('ama@example.edu'); await efua.login('efua.owusu');
+  const get = (p, id) => p.state.reports.find(r => r.id === id), day = n => new Date(Date.now() + n * DAY).toISOString().slice(0, 10), at6 = n => Date.parse(day(n) + 'T18:00:00Z');
+  const { id } = await ama.do('report', { ...FAULT, title: 'Burst pipe' }), { id: calm } = await ama.do('report', FAULT);
+  await boss.do('assignMany', { picks: [[id, 'kwame'], [calm, 'kwame', 'low']] });
+  assert.equal(get(boss, id).urgency, 'urgent'); assert.equal(get(boss, id).due, at6(1)); assert.equal(get(boss, calm).due, at6(7));
+  await assert.rejects(kwame.do('deadline', { id, day: day(5) }), /not allowed/);
+  await assert.rejects(ama.do('askTime', { id, day: day(5), reason: 'x' }), /not allowed/);
+  await assert.rejects(efua.do('askTime', { id, day: day(5), reason: 'x' }), /not assigned to you/);
+  await assert.rejects(kwame.do('askTime', { id, day: day(5), reason: ' ' }), /Say why/);
+  await assert.rejects(kwame.do('askTime', { id, day: day(1), reason: 'Parts' }), /date after/);
+  for (const bad of [day(-1), day(90), 'soon', '2026-99-99']) await assert.rejects(boss.do('deadline', { id, day: bad }), /passed|within|Choose a date/);
+  await kwame.do('askTime', { id, day: day(5), reason: 'Waiting for a part' });
+  await assert.rejects(kwame.do('askTime', { id, day: day(6), reason: 'Again' }), /already asked/);
+  await boss.do('answerTime', { id, yes: false }); assert.equal(get(boss, id).due, at6(1));
+  await kwame.do('askTime', { id, day: day(5), reason: 'Waiting for a part' });
+  const { undo } = await boss.do('answerTime', { id, yes: true }); assert.equal(get(boss, id).due, at6(5)); assert.equal(get(boss, id).ask, undefined);
+  await boss.do('undo', { token: undo }); assert.equal(get(boss, id).due, at6(1)); assert.ok(get(boss, id).ask);
+  await assert.rejects(boss.do('answerTime', { id: calm, yes: true }), /already been answered/);
+  await kwame.do('status', { id, status: 'progress' }); await kwame.do('status', { id, status: 'resolved', photo: JPG });
+  assert.equal(get(kwame, id).activity.at(-1).due, at6(1)); assert.equal(get(kwame, id).ask, undefined);
+  await boss.do('setActive', { id: 'kwame', on: false }); assert.equal(get(boss, calm).due, undefined);
+  const before = boss.state.notifications.length; await boss.do('nudge', {}); await boss.do('nudge', {});
+  assert.equal(boss.state.notifications.length, before);
+});
+
 test('guessing is slowed down and odd requests are refused', async t => {
   const s = await start(t), p = s.phone(); let last;
   for (let i = 0; i < 11; i++) last = await p.raw('login', { email: 'admin@example.edu', password: 'guess' + i });

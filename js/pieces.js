@@ -49,6 +49,7 @@ Object.assign(ICONS, {
   home: '<path d="M3 11.5 12 4l9 7.5M5.5 9.500V20h13V9.500M10 20v-6h4v6"/>', overview: '<path d="M4 4h7v7H4zM13.500 4H20v4.500h-6.500zM13.500 11.500H20V20h-6.500zM4 14h7v6H4z"/>',
   report: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', reports: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 12h6M9.500 16h6"/>',
   assignments: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6 1.500 0 2.800.300 4 .900M15 19l2 2 4-4.500"/>', analytics: '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>',
+  summary: '<path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/>',
   staff: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 2.500-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.700 3.500 2.500 3.500 5.500"/>',
   tasks: '<path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8.500 14l2.500 2.500 4.500-5"/>', notifications: '<path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.700M12 17v.01"/>', settings: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3-7 8-7s8 2.500 8 7"/>',

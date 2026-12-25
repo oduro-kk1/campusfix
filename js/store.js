@@ -118,7 +118,7 @@ async function request(work) {
 /* Changes that can be taken back return a function that does it. */
 const undoable = async (name, args) => { const r = await act(name, args); return Object.assign(() => act('undo', { token: r.undo }), { done: r.done }); };
 const createReport = async data => { if (!here.ok) throw new Error('Check your location again before sending.'); return (await act('report', data)).id; };
-const assignReport = (id, tech) => undoable('assign', { id, tech });
+const assignReport = (id, tech, when) => undoable('assign', { id, tech, ...when });
 const setStatus = (id, status, extra) => undoable('status', { id, status, ...extra });
 const addNote = (id, note) => undoable('note', { id, note });
 

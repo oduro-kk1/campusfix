@@ -16,6 +16,16 @@ const EMAIL_RULES = { reporter: [/@st\.knust\.edu\.gh$/i, 'Use your student emai
 const personalEmail = name => name.toLowerCase().replace(' ', '.') + '@example.com';
 /* Nothing can be delivered to these, so their sign-up codes are shown on the page instead. */
 const unreachable = email => /@example\.(com|edu)$/i.test(email);
+/* Deadlines. The administrator picks how urgent a job is, and it falls due at 6 pm so nobody is pushed to work at night.
+   Ghana keeps GMT all year, so UTC hours are campus hours. */
+const URGENCY = { urgent: ['Urgent', 1], normal: ['Normal', 3], low: ['Low', 7] };
+const DANGER = /\b(wires?|sparks?|sparking|smoke|burning|shock|fire|exposed|gas leak|burst|flood(?:ed|ing)?)\b/i;
+const suggestUrgency = r => DANGER.test(r.title + ' ' + r.description) ? 'urgent' : r.category === 'Furniture' ? 'low' : 'normal';
+const EVENING = 18, WARN_HOURS = 12, MAX_AHEAD = 60;
+const dueIn = (days, now = Date.now()) => new Date(now).setUTCHours(24 * days + EVENING, 0, 0, 0);
+const isLate = (r, now = Date.now()) => !!r.due && r.status !== 'resolved' && now > r.due;
+/* 'soon' or 'late' when somebody should be told about a deadline and has not been yet. */
+const noticeFor = (r, now = Date.now()) => !r.tech || !r.due || r.status === 'resolved' ? '' : now > r.due ? (r.told === 'late' ? '' : 'late') : r.due - now < WARN_HOURS * HOUR && !r.told ? 'soon' : '';
 /* Outdoor faults are named by the thing and the building closest to the pin. */
 const placeName = r => r.location === OUTDOORS ? `${r.thing} near ${r.near}` : r.location;
 
@@ -67,7 +77,15 @@ function seed(password) {
     if (tech) activity.push({ type: 'Assigned', text: 'Technician notified', at: t + 5 * HOUR });
     if (status !== 'pending') activity.push({ type: 'In progress', text: 'Work started', at: t + 9 * HOUR });
     if (status === 'resolved') activity.push({ type: 'Resolved', text: 'Repair completed', at: t + 30 * HOUR });
-    return { id: 'CF-0' + n, title, category, location, spot, description, status, reporter, tech, at: t, activity, photo: null, ...more };
+    const r = { id: 'CF-0' + n, title, category, location, spot, description, status, reporter, tech, at: t, activity, photo: null, ...more };
+    if (tech) {
+      const days = { 284: 1, 279: 2, 278: 2, 277: 3, 276: 1, 273: 0, 272: 4, 271: -2, 268: 1, 267: -1, 265: 2, 264: 5, 262: 2, 260: 6, 259: 4 }[n], last = activity.at(-1);
+      Object.assign(r, { urgency: suggestUrgency(r), due: status === 'resolved' ? dueIn(n === 270 ? 0 : 3, t) : dueIn(days, now) });
+      if (status === 'resolved') last.due = r.due;
+      if (r.due - now < WARN_HOURS * HOUR) r.told = r.due < now ? 'late' : 'soon';
+      if (n === 271) { r.ask = { to: dueIn(2, now), reason: 'Waiting for new tubes to be delivered.', at: now - 5 * HOUR }; activity.push({ type: 'More time requested', text: 'Waiting for new tubes to be delivered.', at: now - 5 * HOUR }); }
+    }
+    return r;
   });
   let n = 0;
   const note = (to, title, text, report, ago, read) => ({ id: 'seed' + n++, to, title, text, report, at: now - ago * HOUR, read });
@@ -134,18 +152,31 @@ function toolkit(db, me, env) {
   const waiting = p => ({ id: p.id, name: p.name, email: p.email, role: p.role, approved: !!p.approved, terms: !!p.terms,
     mail: p.mail ? { ...p.mail, to: p.email, username: p.username, ...(env.showCode(p.email) && { code: p.code }) } : null });
   const mayTouch = r => me.role === 'admin' || r.tech === me.id || fail('That report is not assigned to you.');
-  function assign(id, techId) {
+  const dayName = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  /* From a day such as 2026-12-28, or from how urgent the job is. */
+  function dueFrom(a, r) {
+    const urgency = a.urgency ? oneOf(a.urgency, Object.keys(URGENCY), 'Choose how urgent this is.') : r.urgency || suggestUrgency(r);
+    if (!a.day) return { urgency, due: dueIn(URGENCY[urgency][1], now) };
+    const due = /^\d{4}-\d\d-\d\d$/.test(a.day) ? Date.parse(`${a.day}T${EVENING}:00:00Z`) : NaN;
+    if (!due) fail('Choose a date.');
+    if (due <= now) fail(`That deadline has already passed. Jobs fall due at 6 pm.`);
+    if (due > now + MAX_AHEAD * DAY) fail(`Choose a date within ${MAX_AHEAD} days.`);
+    return { urgency, due };
+  }
+  const setDue = (r, when) => { Object.assign(r, when); delete r.ask; delete r.told; if (r.due - now < WARN_HOURS * HOUR) r.told = 'soon'; };
+  function assign(id, techId, a = {}) {
     const r = report(id), t = user(techId), previous = r.tech;
     if (!t || t.role !== 'technician' || t.off) fail('That technician’s account is no longer active. Choose someone else.');
     if (r.status === 'resolved') fail('This report is already resolved.');
     if (previous === techId) fail(`${t.name} already has this report.`);
+    setDue(r, dueFrom(a, r));
     r.tech = techId;
-    log(r, 'Assigned', t.name + ' notified');
-    notify(techId, 'New assignment', `${id} ${r.title} was assigned to you.`, id);
+    log(r, 'Assigned', `${t.name} notified. Due ${dayName(r.due)}`);
+    notify(techId, r.urgency === 'urgent' ? 'Urgent assignment' : 'New assignment', `${id} ${r.title} was assigned to you. Finish it by 6 pm on ${dayName(r.due)}.`, id);
     if (previous) notify(previous, 'Task reassigned', `${id} ${r.title} is no longer assigned to you.`);
-    notify(r.reporter, 'Technician assigned', `${id} has been assigned to a technician.`, id);
+    notify(r.reporter, 'Technician assigned', `${id} has been assigned to a technician. Expected by ${dayName(r.due)}.`, id);
   }
-  return { db, me, env, now, user, report, pending, notify, tellAdmins, log, taken, username, sendCode, waiting, mayTouch, assign };
+  return { db, me, env, now, user, report, pending, notify, tellAdmins, log, taken, username, sendCode, waiting, mayTouch, assign, dueFrom, setDue, dayName };
 }
 
 /* ---------- Actions: who may use each one, whether it can be undone, and what it does ---------- */
@@ -255,13 +286,13 @@ const ACTIONS = {
     tellAdmins('New report', `${r.id} ${r.title} needs a technician.`, r.id);
     return { id: r.id };
   } },
-  assign: { who: ['admin'], undo: true, run({ assign }, a) { assign(a.id, a.tech); } },
+  assign: { who: ['admin'], undo: true, run({ assign }, a) { assign(a.id, a.tech, a); } },
   assignMany: { who: ['admin'], undo: true, run({ db, assign }, a) {
     const free = (Array.isArray(a.picks) ? a.picks : []).filter(([id]) => db.reports.some(r => r.id === id && !r.tech && r.status !== 'resolved'));
-    free.forEach(([id, tech]) => assign(id, tech));
+    free.forEach(([id, tech, urgency]) => assign(id, tech, { urgency }));
     return { done: free.length };
   } },
-  status: { who: STAFF, undo: true, run({ me, user, report, notify, tellAdmins, log, mayTouch }, a) {
+  status: { who: STAFF, undo: true, run({ me, now, user, report, notify, tellAdmins, log, mayTouch, dueFrom, setDue }, a) {
     const r = report(a.id), status = oneOf(a.status, Object.keys(STATUS), 'Choose a status.'), photo = photoOk(a.photo), note = words(a.note, 300, '', true), active = r.tech && !user(r.tech).off;
     mayTouch(r);
     if (status === r.status) fail(`This report is already ${STATUS[status].toLowerCase()}.`);
@@ -269,13 +300,61 @@ const ACTIONS = {
       if (!(r.status === 'pending' && status === 'progress') && !(r.status === 'progress' && status === 'resolved')) fail('Start the work before marking this resolved.');
       if (status === 'resolved' && !photo) fail('Take a photo of the finished repair first.');
     } else if (status !== 'pending' && !active) fail('Assign a technician before moving this report forward.');
+    const reopened = r.status === 'resolved';
     r.status = status;
-    if (!active) r.tech = null; // reopened after its technician left
-    log(r, STATUS[status], { pending: 'Returned to pending', progress: 'Work started', resolved: 'Repair completed' }[status], { ...(note && { note }), ...(photo && { photo }) });
+    if (!active) { r.tech = null; delete r.due; } // reopened after its technician left
+    delete r.ask;
+    if (reopened && r.due && r.due < now) setDue(r, dueFrom({}, r)); // reopened, so it needs a new deadline
+    log(r, STATUS[status], { pending: 'Returned to pending', progress: 'Work started', resolved: 'Repair completed' }[status], { ...(note && { note }), ...(photo && { photo }), ...(status === 'resolved' && r.due && { due: r.due }) });
     const line = status === 'resolved' ? `${r.id} has been resolved.` : `${r.id} is now ${STATUS[status].toLowerCase()}.`, title = status === 'resolved' ? 'Report resolved' : 'Report updated';
     notify(r.reporter, title, line, r.id);
     if (r.tech && r.tech !== me.id) notify(r.tech, title, line, r.id);
     tellAdmins(title, line, r.id);
+  } },
+  /* Move a deadline without changing the technician. */
+  deadline: { who: ['admin'], undo: true, run({ report, dueFrom, setDue, dayName, log, notify }, a) {
+    const r = report(a.id);
+    if (!r.tech || r.status === 'resolved') fail('Only an open job with a technician can have a deadline.');
+    setDue(r, dueFrom(a, r));
+    log(r, 'Deadline set', `Due ${dayName(r.due)}`);
+    notify(r.tech, 'Deadline changed', `${r.id} ${r.title} is now due by 6 pm on ${dayName(r.due)}.`, r.id);
+    notify(r.reporter, 'New expected date', `${r.id} is now expected by ${dayName(r.due)}.`, r.id);
+  } },
+  /* For jobs assigned before deadlines existed: a suggested one each, counted from today. */
+  deadlines: { who: ['admin'], undo: true, run({ db, dueFrom, setDue, dayName, log, notify }, a) {
+    const rs = db.reports.filter(r => Array.isArray(a.ids) && a.ids.includes(r.id) && r.tech && !r.due && r.status !== 'resolved');
+    rs.forEach(r => { setDue(r, dueFrom({}, r)); log(r, 'Deadline set', `Due ${dayName(r.due)}`); notify(r.tech, 'Deadline set', `${r.id} ${r.title} is due by 6 pm on ${dayName(r.due)}.`, r.id); });
+    return { done: rs.length };
+  } },
+  askTime: { who: ['technician'], undo: true, run({ report, mayTouch, dueFrom, dayName, log, now, me, tellAdmins }, a) {
+    const r = report(a.id); mayTouch(r);
+    if (!r.due || r.status === 'resolved') fail('This job has no deadline to move.');
+    if (r.ask) fail('You have already asked for more time. Wait for an answer.');
+    if (!a.day) fail('Choose a date.');
+    const { due: to } = dueFrom(a, r), reason = words(a.reason, 200, 'Say why you need more time.');
+    if (to <= r.due) fail(`Choose a date after ${dayName(r.due)}.`);
+    r.ask = { to, reason, at: now };
+    log(r, 'More time requested', reason);
+    tellAdmins('More time requested', `${me.name} asks to finish ${r.id} ${r.title} by ${dayName(to)}.`, r.id);
+  } },
+  answerTime: { who: ['admin'], undo: true, run({ report, setDue, dayName, log, now, notify }, a) {
+    const r = report(a.id), ask = r.ask || fail('That request has already been answered.');
+    const yes = a.yes === true && (ask.to > now || fail('The date they asked for has passed. Set a new deadline instead.'));
+    if (yes) { setDue(r, { due: ask.to }); log(r, 'Deadline moved', `Now due ${dayName(r.due)}`); }
+    else { delete r.ask; log(r, 'Deadline kept', `Still due ${dayName(r.due)}`); }
+    notify(r.tech, yes ? 'More time approved' : 'More time declined', `${r.id} ${r.title} is ${yes ? 'now' : 'still'} due by 6 pm on ${dayName(r.due)}.`, r.id);
+    if (yes) notify(r.reporter, 'New expected date', `${r.id} is now expected by ${dayName(r.due)}.`, r.id);
+  } },
+  /* Tells people about deadlines that are close or have passed, once each. Any open page asks for this when one is due. */
+  nudge: { who: STAFF, run({ db, user, notify, now }) {
+    const rs = db.reports.filter(r => noticeFor(r, now));
+    rs.forEach(r => {
+      r.told = noticeFor(r, now);
+      if (r.told === 'soon') return notify(r.tech, 'Due soon', `${r.id} ${r.title} is due by 6 pm today. Ask for more time if you need it.`, r.id);
+      notify(r.tech, 'Job overdue', `${r.id} ${r.title} is past its deadline. Finish it safely or ask for more time.`, r.id);
+      db.users.filter(u => u.role === 'admin' && !u.off).forEach(u => notify(u.id, 'Job overdue', `${r.id} ${r.title}, with ${user(r.tech).name}, is past its deadline.`, r.id));
+    });
+    return { done: rs.length };
   } },
   note: { who: STAFF, undo: true, run({ report, log, mayTouch }, a) { const r = report(a.id); mayTouch(r); log(r, 'Work note', words(a.note, 300, 'Enter a work note.')); } },
   remind: { who: ['admin'], undo: true, run({ db, user, notify, log, now }, a) {
@@ -320,7 +399,7 @@ const ACTIONS = {
     if (u.id === me.id) fail('You cannot deactivate your own account.');
     if (a.on) delete u.off; else u.off = now;
     if (!a.on) db.reports.filter(r => r.tech === u.id && r.status !== 'resolved').forEach(r => {
-      r.tech = null; r.status = 'pending';
+      r.tech = null; r.status = 'pending'; delete r.due; delete r.ask;
       log(r, 'Pending', 'Waiting for a new technician');
       notify(r.reporter, 'Report updated', `${r.id} is waiting for a new technician.`, r.id);
     });
