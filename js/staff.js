@@ -89,7 +89,7 @@ function pageStaff() {
   return { title: 'Staff accounts', html: head('Staff accounts', 'Add technicians and administrators, and remove access when someone leaves.', '<button type="button" class="btn primary" id="add-staff">+ Add staff</button>') + pendingGroup('Waiting for your approval', requests()) +
     (gaps.length ? `<p class="notice">No active technician specialises in ${gaps.map(g => g.toLowerCase()).join(' or ')}. ${techs.some(t => t.trade === 'General') ? 'General technicians cover these faults.' : 'Add one so these faults go to the right person.'}</p>` : '') +
     (techs.length ? group('Technicians', techs) : `<h2>Technicians</h2>${empty('No active technicians', 'Reports cannot be assigned until you add one.')}`) + group('Administrators', admins) + pendingGroup('Waiting for them to confirm', invited()) + (off.length ? group('Deactivated', off) : '') +
-    '<p class="hint staff-note">Technicians can also ask to join on the Sign up page. Students create their own accounts there. <a href="#/demo-inbox">Open demo inbox</a></p>',
+    '<p class="hint staff-note">Technicians can also ask to join on the Sign up page. Students create their own accounts there.</p>',
   mount() {
     $$('[data-ask-staff]').forEach(b => b.onclick = () => settle(b.dataset.id, b.dataset.askStaff, b));
     $('#add-staff').onclick = () => staffForm();
@@ -102,17 +102,17 @@ async function settle(id, act, button) {
   if (!p) { render(true); return toast('This request has already been dealt with.'); }
   const name = esc(p.name);
   if (act === 'resend') {
-    try { await busy(button, 'Sending…', () => request(() => { adminOnly(); resend(id); })); toast(`A new confirmation was sent to ${p.email}.`); } catch (e) { toast(failText(e)); }
+    try { await busy(button, 'Sending…', () => request(() => { adminOnly(); resend(id); })); toast(`${p.name} has a new code. It shows when they log in.`); } catch (e) { toast(failText(e)); }
     return;
   }
   const yes = act === 'approve', word = yes ? 'Approve' : p.approved ? 'Cancel invitation' : 'Decline';
   const res = await dialog({ title: yes ? `Approve ${name}?` : p.approved ? `Cancel ${name}’s invitation?` : `Decline ${name}?`, confirm: word, cancel: 'Go back', busyLabel: yes ? 'Approving…' : 'Saving…', safe: !yes,
-    body: yes ? `<p>Check that this is someone you know.</p><dl class="check-who"><div><dt>Name</dt><dd>${name}</dd></div><div><dt>Email</dt><dd>${esc(p.email)}</dd></div><div><dt>Trade</dt><dd>${p.trade}</dd></div></dl><p>They will be sent a confirmation with their username and a code to log in.</p>`
-      : `<p>They will be told by email and will not be able to log in. They can ask again later.</p>`,
+    body: yes ? `<p>Check that this is someone you know.</p><dl class="check-who"><div><dt>Name</dt><dd>${name}</dd></div><div><dt>Email</dt><dd>${esc(p.email)}</dd></div><div><dt>Trade</dt><dd>${p.trade}</dd></div></dl><p>They get their username and a code the first time they log in.</p>`
+      : `<p>They will not be able to log in. They can ask again later.</p>`,
     onConfirm: async send => { await send(() => yes ? approve(id) : removePending(id)); } });
   if (res !== 'confirm') return;
   yes ? backTo(id) : (render(true), $('h1').focus({ preventScroll: true }));
-  toast(yes ? `Approved. A confirmation was sent to ${p.email}.` : `${p.name} was told by email.`);
+  toast(yes ? `Approved. ${p.name} can now log in and confirm.` : `${p.name} was removed from the list.`);
 }
 const backTo = id => { render(true); const p = document.getElementById('p-' + id); p?.classList.add('fresh'); $('button', p || document)?.focus({ preventScroll: true }); p?.scrollIntoView({ block: 'nearest' }); };
 
@@ -133,7 +133,7 @@ async function staffForm(u) {
     body: (u ? '' : cards({ id: 's-role', label: 'Role', options: [['technician', '<strong>Technician</strong><small>Sees and repairs the jobs assigned to them</small>'], ['admin', '<strong>Administrator</strong><small>Sees every report and manages staff</small>']] })) +
       field({ id: 's-name', label: 'Full name', value: u?.name, required: true, max: 60, auto: 'off' }) + field({ id: 's-email', label: 'Email', type: 'email', value: u?.email, required: true, auto: 'off', hint: emailHint(u?.role) }) +
       `<div id="trade-part" ${u?.role === 'technician' ? '' : 'hidden'}>${trade}</div>` +
-      (u ? '' : field({ id: 's-password', label: 'Temporary password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Give it to them yourself. Their username and code are sent by email.' }) + '<label class="check"><input type="checkbox" data-show="s-password"> Show password</label>'),
+      (u ? '' : field({ id: 's-password', label: 'Temporary password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Give it to them yourself. They get their username and a code when they first log in.' }) + '<label class="check"><input type="checkbox" data-show="s-password"> Show password</label>'),
     onOpen: d => {
       liveRules(rules); showPasswords(d);
       if (!u) $('#s-role').addEventListener('change', () => { $('#trade-part').hidden = role() !== 'technician'; $('#s-email-hint').textContent = emailHint(role()); const m = $('#s-email'); if (m.value) setError('s-email', rules['s-email'](m.value.trim())); });
@@ -147,7 +147,7 @@ async function staffForm(u) {
     } });
   if (res !== 'confirm') return;
   backTo(id);
-  toast(u ? `${name}’s details were updated.` : `A confirmation was sent to ${name}. They can log in once they confirm.`);
+  toast(u ? `${name}’s details were updated.` : `${name} was added. They confirm with a code when they first log in.`);
 }
 async function switchStaff(u, on) {
   const jobs = openJobs(u.id).length;

@@ -1,7 +1,7 @@
 /* Getting an account. Students confirm their KNUST email with a code. Technicians send a request, an
    administrator approves it, and the approval email carries their username and code. Nobody is added to
    db.users until their code is confirmed; until then they wait in db.pending.
-   Real email needs a server, so messages are kept in db.mail and shown in the demo inbox. */
+   Real email needs a server, so messages are kept in db.mail and shown on the confirm page. */
 'use strict';
 
 const CODE_MINUTES = 15, INVITE_DAYS = 7, MAX_TRIES = 5;
@@ -36,14 +36,14 @@ function register({ role, name, email, trade, password }) {
   db.pending.push(p);
   if (role === 'reporter') sendCode(p);
   else {
-    sendMail(p.email, 'We received your request', `Hello ${name}. An administrator will check your name and email. You will get another message when they decide.`);
+    sendMail(p.email, 'We received your request', `Hello ${name}. An administrator will check your name and email. Log in with this email once they approve it.`);
     tellAdmins('Technician request', `${name} (${trade}) is waiting for your approval.`);
   }
   saveOr(before);
   return p.id;
 }
-function tellAdmins(title, text) {
-  db.users.filter(u => u.role === 'admin' && !u.off).forEach(u => { notify(u.id, title, text, null); db.notifications.at(-1).href = '#/app/staff'; });
+function tellAdmins(title, text, href = '#/app/staff') {
+  db.users.filter(u => u.role === 'admin' && !u.off).forEach(u => { notify(u.id, title, text, null); if (href) db.notifications.at(-1).href = href; });
 }
 function resend(id) {
   const p = pendingById(id);
@@ -77,8 +77,8 @@ function confirmCode(id, code) {
 
 /* ---------- Sign up ---------- */
 const SIGNUP = {
-  reporter: ['Student email', 'Must end in @st.knust.edu.gh. We send it a code to confirm it is yours.', 'Create account'],
-  technician: ['Email', 'A personal email is fine. We write to it when an administrator decides.', 'Send request'],
+  reporter: ['Student email', 'Must end in @st.knust.edu.gh. You confirm it with a code.', 'Create account'],
+  technician: ['Email', 'A personal email is fine. You use it to log in once an administrator approves you.', 'Send request'],
 };
 function pageSignup() {
   const role = () => $('#role').value || 'reporter';
@@ -93,7 +93,7 @@ function pageSignup() {
     ${field({ id: 'name', label: 'Full name', required: true, auto: 'name', max: 60 })}
     ${field({ id: 'email', label: '<span id="email-name">Student email</span>', type: 'email', required: true, auto: 'email', hint: SIGNUP.reporter[1] })}
     <div id="trade-part" hidden>${tradeCards('trade')}</div>
-    ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. This is a demonstration, so do not reuse a real password.' })}
+    ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Use one you do not use anywhere else.' })}
     ${field({ id: 'password-again', label: 'Confirm password', type: 'password', required: true, auto: 'new-password' })}
     <label class="check"><input type="checkbox" data-show="password password-again"> Show passwords</label>
     ${agreeBox('reporter')}
@@ -109,8 +109,8 @@ function pageSignup() {
     });
     submit('#signup', rules, 'Sending…', register, (id, v) => {
       if (v.role === 'reporter') return startConfirm(id);
-      $('.auth-form').innerHTML = head('Request sent', 'An administrator will check your details.') + `<ol class="steps-next"><li>An administrator approves your name and email.</li><li>We email <strong>${esc(v.email)}</strong> with your username and a code.</li><li>You log in with that email or username, and enter the code once.</li></ol>
-        <p class="hint">CampusFix cannot send real email yet. The message will appear in the demo inbox.</p><div class="row"><a class="btn primary" href="#/demo-inbox">Open demo inbox</a><a class="btn" href="#/login">Back to log in</a></div>`;
+      $('.auth-form').innerHTML = head('Request sent', 'An administrator will check your details.') + `<ol class="steps-next"><li>An administrator approves your name and email.</li><li>You log in with <strong>${esc(v.email)}</strong> and the password you chose.</li><li>You get your username and a code to enter once.</li></ol>
+        <a class="btn primary" href="#/login">Back to log in</a>`;
       scrollTo(0, 0); $('h1').focus();
     });
   };
@@ -127,12 +127,12 @@ function pageConfirm() {
   if (!p) return authPage('Nothing to confirm', 'This account may already be confirmed.', '<div class="row"><a class="btn primary" href="#/login">Log in</a><a class="btn" href="#/signup">Sign up</a></div>');
   const latest = () => db.mail.filter(m => m.person === id).at(-1);
   const rules = { code: v => /^\d{6}$/.test(v.replace(/\s/g, '')) ? '' : 'Enter the 6-digit code.', ...(!p.terms && { agree: mustAgree }) };
-  const page = authPage('Confirm your email', `Enter the 6-digit code sent to ${esc(p.email)}.`, `<form novalidate id="confirm">
+  const page = authPage('Confirm your email', 'Enter the 6-digit code from your message.', `<form novalidate id="confirm">
     ${field({ id: 'code', label: 'Code', value: prefill, required: true, auto: 'one-time-code' })}
     ${p.terms ? '' : agreeBox(p.role)}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Confirm and log in</button></form>
     <div class="between"><button type="button" class="link" id="resend">Send a new code</button><a href="#/${p.approved ? 'login' : 'signup'}">${p.approved ? 'Back to log in' : 'Use a different email'}</a></div>
-    <section class="inbox-peek" aria-label="Demo inbox"><p class="hint"><strong>Demo inbox.</strong> CampusFix cannot send real email yet, so the message is shown here.</p><div id="peek">${latest() ? mailCard(latest()) : ''}</div></section>`);
+    <section class="inbox-peek" aria-label="Your message"><p class="hint"><strong>Your message</strong></p><div id="peek">${latest() ? mailCard(latest()) : ''}</div></section>`);
   prefill = '';
   page.mount = () => {
     $('#code').inputMode = 'numeric';
@@ -149,11 +149,11 @@ function pageConfirm() {
   return page;
 }
 
-/* ---------- Demo inbox ---------- */
+/* ---------- Messages: everything the site would email, opened from the presenter page ---------- */
 function pageInbox() {
   const list = [...db.mail].reverse();
   const usable = m => m.code && pendingById(m.person)?.code === m.code && !session.user;
-  return { title: 'Demo inbox', html: `<div class="inbox">${head('Demo inbox', 'Every email CampusFix would have sent from this browser. Sending real email needs a server.')}
-    ${list.length ? list.map(m => mailCard(m, usable(m) ? `<button type="button" class="btn primary" data-confirm="${m.person}">Confirm and log in</button>` : '')).join('') : empty('No emails yet', 'Sign up, or approve a technician, and the message will appear here.', '<a class="btn" href="#/signup">Sign up</a>')}</div>`,
+  return { title: 'Messages', html: `<div class="inbox">${head('Messages', 'Confirmations and account updates from CampusFix.')}
+    ${list.length ? list.map(m => mailCard(m, usable(m) ? `<button type="button" class="btn primary" data-confirm="${m.person}">Confirm and log in</button>` : '')).join('') : empty('No messages yet', 'Sign up, or approve a technician, and the message will appear here.', '<a class="btn" href="#/signup">Sign up</a>')}</div>`,
   mount() { $$('[data-confirm]').forEach(b => b.onclick = () => startConfirm(b.dataset.confirm, pendingById(b.dataset.confirm)?.code)); } };
 }

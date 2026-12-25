@@ -156,7 +156,7 @@ function pageReport(q) {
       const why = await busy($('#check-here'), 'Checking…', checkHere);
       if (!$('#check-here')) return;
       if (!why) return render();
-      $('#fence-err').innerHTML = `${esc(why)} You cannot send a report from here. <span class="hint">Showing this away from campus? Turn on the demo location in <a href="#/app/settings">Settings</a>.</span>`;
+      $('#fence-err').innerHTML = `${esc(why)} You cannot send a report from here.`;
       $('#check-here').textContent = 'Check again';
     };
     $('#check-here').onclick = check;
@@ -392,26 +392,20 @@ function readAll() {
 }
 
 /* ---------- Profile and settings ---------- */
+const row = (id, title, text, control) => `<li><div><span id="${id}">${title}</span><p class="hint">${text}</p></div>${control}</li>`;
+const sw = (key, on, id) => `<button type="button" class="btn switch" role="switch" aria-checked="${on}" aria-labelledby="${id}" data-switch="${key}"><i aria-hidden="true"></i><b>${on ? 'On' : 'Off'}</b></button>`;
+const setSwitch = (b, on) => { b.setAttribute('aria-checked', on); $('b', b).textContent = on ? 'On' : 'Off'; }; // not lastChild: a press adds a wave to the button
 function pageSettings() {
   const u = session.user;
-  const row = (id, title, text, control) => `<li><div><span id="${id}">${title}</span><p class="hint">${text}</p></div>${control}</li>`;
-  const sw = (key, on, id) => `<button type="button" class="btn switch" role="switch" aria-checked="${on}" aria-labelledby="${id}" data-switch="${key}"><i aria-hidden="true"></i><b>${on ? 'On' : 'Off'}</b></button>`;
   return { title: 'Profile and settings', html: head('Profile and settings', 'Manage your account and preferences.') +
     `<section class="card tint between"><div><h2>${esc(u.name)}</h2><p class="sub">${esc(u.email)}${u.username ? ' / ' + esc(u.username) : ''} / ${ROLES[u.role]}</p></div><button type="button" class="btn" id="edit">Edit profile</button></section>
-    <h2>Account preferences</h2><ul class="prefs">${row('p-email', 'Email notifications', 'Your choice is saved. This demonstration does not send email.', sw('email', u.prefs.email, 'p-email'))}
-    ${row('p-keys', 'Keyboard shortcuts', 'Press ? on any page to see the list.', sw('shortcuts', u.prefs.shortcuts, 'p-keys'))}
+    <h2>Account preferences</h2><ul class="prefs">${row('p-keys', 'Keyboard shortcuts', 'Press ? on any page to see the list.', sw('shortcuts', u.prefs.shortcuts, 'p-keys'))}
     ${row('p-pass', 'Change password', 'Use at least 8 characters.', '<button type="button" class="btn" id="pass" aria-labelledby="p-pass">Change</button>')}</ul>
-    <p class="row"><a href="#/terms?for=${u.role}"><strong>Terms and conditions</strong></a>${u.terms > 1 ? `<span class="hint">You agreed on ${fmtDate(u.terms)}.</span>` : ''}</p>
-    <h2>Demonstration tools</h2><ul class="prefs">${row('p-net', 'Simulate a lost connection', 'Shows how CampusFix behaves when a request fails.', sw('offline', sessionStorage.getItem('campusfix.offline') === '1', 'p-net'))}
-    ${row('p-here', 'Demo location', 'Acts as if you are at Prempeh II Library, so you can show reporting away from campus.', sw('here', here.demo, 'p-here'))}
-    ${row('p-reset', 'Reset sample data', 'Removes all reports and accounts you added in this browser.', '<button type="button" class="btn" id="reset" aria-labelledby="p-reset">Reset</button>')}</ul>`,
+    <p class="row"><a href="#/terms?for=${u.role}"><strong>Terms and conditions</strong></a>${u.terms > 1 ? `<span class="hint">You agreed on ${fmtDate(u.terms)}.</span>` : ''}</p>`,
   mount() {
     $$('[data-switch]').forEach(b => b.onclick = () => {
       const on = b.getAttribute('aria-checked') !== 'true', key = b.dataset.switch;
-      if (key === 'offline') { net.simulate(on); drawBanner(); }
-      else if (key === 'here') { here.demo = on; drawBanner(); }
-      else { loadDb(); session.user.prefs[key] = on; saveDb(); }
-      b.setAttribute('aria-checked', on); $('b', b).textContent = on ? 'On' : 'Off'; // not lastChild: a press adds a wave to the button
+      loadDb(); session.user.prefs[key] = on; saveDb(); setSwitch(b, on);
     });
     $('#edit').onclick = async () => {
       const rules = { 'e-name': rule.required('Enter your full name.') };
@@ -422,16 +416,10 @@ function pageSettings() {
     };
     $('#pass').onclick = async () => {
       const rules = { 'pw-old': (_, v) => !v ? 'Enter your current password.' : v === session.user.password ? '' : 'That is not your current password.', 'pw-new': rule.newPassword, 'pw-again': (_, v) => v && v === $('#pw-new').value ? '' : 'The new passwords do not match.' };
-      const r = await dialog({ title: 'Change password', confirm: 'Update password', body: field({ id: 'pw-old', label: 'Current password', type: 'password', required: true, auto: 'current-password' }) + field({ id: 'pw-new', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Do not reuse a real password here.' }) + field({ id: 'pw-again', label: 'Confirm new password', type: 'password', required: true, auto: 'new-password' }) + '<label class="check"><input type="checkbox" data-show="pw-old pw-new pw-again"> Show passwords</label>',
+      const r = await dialog({ title: 'Change password', confirm: 'Update password', body: field({ id: 'pw-old', label: 'Current password', type: 'password', required: true, auto: 'current-password' }) + field({ id: 'pw-new', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Use one you do not use anywhere else.' }) + field({ id: 'pw-again', label: 'Confirm new password', type: 'password', required: true, auto: 'new-password' }) + '<label class="check"><input type="checkbox" data-show="pw-old pw-new pw-again"> Show passwords</label>',
         onOpen: d => showPasswords(d),
         onConfirm: async send => { if (!checkForm(rules)) return false; const v = $('#pw-new').value; await send(() => { session.user.password = v; saveDb(); }); } });
       if (r === 'confirm') toast('Password updated.');
-    };
-    $('#reset').onclick = async () => {
-      const r = await dialog({ title: 'Reset sample data?', body: '<p>All reports, accounts and changes you made in this browser will be deleted. This cannot be undone.</p>', confirm: 'Reset data', safe: true });
-      if (r !== 'confirm') return;
-      Object.keys(localStorage).filter(k => k.startsWith('campusfix.')).forEach(k => localStorage.removeItem(k));
-      sessionStorage.removeItem('campusfix.offline'); session.set(null); loadDb(); drawBanner(); location.hash = '#/login'; toast('Sample data has been reset.');
     };
   } };
 }

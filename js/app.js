@@ -1,7 +1,7 @@
 /* Routing, page chrome, keyboard shortcuts and cross-tab updates. */
 'use strict';
 
-const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, terms: pageTerms, confirm: pageConfirm, 'demo-inbox': pageInbox, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
+const PUBLIC = { '': pageHome, 'how-it-works': pageHow, about: pageAbout, help: pageHelp, contact: pageContact, login: pageLogin, signup: pageSignup, terms: pageTerms, confirm: pageConfirm, present: pagePresent, messages: pageInbox, 'forgot-password': pageForgot, 'design-principles': pagePrinciples };
 const APP = {
   overview: [pageOverview], help: [pageAppHelp], notifications: [pageNotifications], settings: [pageSettings],
   report: [pageReport, 'reporter'], reports: [q => pageList(q, 'reports'), 'reporter', 'admin'],
@@ -57,8 +57,8 @@ const editing = () => $('dialog[open]') || $('#report, #contact, .auth') || docu
 const softRender = () => editing() ? refreshChrome() : render(true);
 
 function drawBanner() {
-  const simulated = sessionStorage.getItem('campusfix.offline') === '1';
-  $('#banner').innerHTML = net.lost ? `<p>${simulated ? 'Simulated lost connection.' : 'You are offline.'} You can keep typing, but changes will not be sent.</p>${simulated ? '<button type="button" class="link" data-action="reconnect">Reconnect</button>' : ''}` : here.demo ? '<p>Demo location is on. CampusFix is acting as if you are at Prempeh II Library.</p>' : '';
+  const simulated = sessionStorage.getItem('campusfix.offline') === '1'; // switched on from the presenter page
+  $('#banner').innerHTML = net.lost ? `<p>You are offline. You can keep typing, but changes will not be sent.</p>${simulated ? '<button type="button" class="link" data-action="reconnect">Reconnect</button>' : ''}` : '';
 }
 function toggleMenu(open) {
   const b = $('.menu-btn'), s = $('#sheet');
@@ -86,7 +86,7 @@ document.addEventListener('click', e => {
   if (a === 'logout') logout();
   if (a === 'read-all') readAll();
   if (a === 'shortcuts') showShortcuts();
-  if (a === 'reconnect') { net.simulate(false); drawBanner(); const s = $('[data-switch="offline"]'); if (s) { s.setAttribute('aria-checked', false); $('b', s).textContent = 'Off'; } toast('Connection restored.'); }
+  if (a === 'reconnect') { net.simulate(false); drawBanner(); const s = $('[data-switch="offline"]'); if (s) setSwitch(s, false); toast('Connection restored.'); }
 });
 document.addEventListener('keydown', e => {
   if ($('dialog[open]')) return;

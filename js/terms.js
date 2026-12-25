@@ -1,12 +1,13 @@
 /* Terms and conditions, one set for everyone and one for each role, and the box people tick to agree. */
 'use strict';
 
-const TERMS_DATE = '24 December 2026';
+const TERMS_DATE = '25 December 2026';
 const TERMS = {
   everyone: ['Everyone', [
+    ['About CampusFix', 'CampusFix is built and run by KNUST students as a course project. It is not an official university service, and some of the reports it shows are examples. If a repair cannot wait, contact the maintenance office as well.'],
     ['Your account', 'Use your own name and email, keep your password private and do not share your account. You are responsible for what is done with it.'],
     ['Acceptable use', 'Use CampusFix only for maintenance on the KNUST campus. Do not send false, abusive or repeated reports, and do not try to reach pages or data that are not meant for you.'],
-    ['Your information', 'CampusFix keeps your name, email, reports, photos and pinned spots. In this version they stay in the browser you use. When you ask for directions, your start point goes to an OpenStreetMap route service.'],
+    ['Your information', 'CampusFix keeps your name, email, reports, photos and pinned spots. They are stored in the browser you use. When you ask for directions, your start point goes to an OpenStreetMap route service.'],
     ['Photos', 'Photograph the fault, not people. Do not upload faces, documents or anything private.'],
     ['Emergencies', 'CampusFix is not an emergency service. For fire, exposed live wires, injury or crime, contact campus security straight away.'],
     ['Breaking these terms', 'An administrator may decline, deactivate or limit an account that breaks these terms.'],
@@ -38,7 +39,7 @@ function pageTerms(q) {
   const pick = Object.hasOwn(TERMS, q.get('for')) ? q.get('for') : 'everyone';
   return { title: 'Terms and conditions', html: head('Terms and conditions', `Everyone follows the first set, plus the one for their role. Last updated ${TERMS_DATE}.`) +
     `<nav class="tabs" aria-label="Who the terms are for">${Object.entries(TERMS).map(([k, [t]]) => `<a href="#/terms?for=${k}" ${k === pick ? 'aria-current="true"' : ''}>${t}</a>`).join('<i aria-hidden="true"></i>')}</nav>
-    <h2>${TERMS[pick][0]}</h2>${termsList(pick)}<p class="hint">Written for a student prototype. The university should review these terms before real use.</p>` };
+    <h2>${TERMS[pick][0]}</h2>${termsList(pick)}` };
 }
 const readTerms = role => dialog({ title: 'Terms and conditions', cancel: '', confirm: 'Done', body: `<div class="terms-scroll" tabindex="0" role="region" aria-label="Terms"><h3>Everyone</h3>${termsList('everyone')}<h3>${TERMS[role][0]}</h3>${termsList(role)}</div>` });
 

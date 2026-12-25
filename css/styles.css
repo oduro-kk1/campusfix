@@ -132,11 +132,6 @@ select { appearance: none; padding-right: 38px; background: #fff url("data:image
 .brand-panel { min-height: 400px; }
 .brand-panel .big { font-size: 36px; font-weight: 700; }
 .brand-panel .lead { color: var(--forest); }
-.demo { margin-top: 40px; padding-top: 20px; border-top: 1px solid #C5CFC1; }
-.demo h2 { font-size: 16px; }
-.demo p { font-size: 14px; margin-bottom: 10px; }
-.demo .btn { width: 100%; justify-content: space-between; margin-bottom: 8px; }
-.demo .btn span { font-weight: 400; color: var(--muted); }
 .principles { margin: 12px 0 40px; max-width: 960px; }
 .principles div { display: grid; grid-template-columns: 260px 1fr; gap: 24px; padding: 14px 0; border-top: 1px solid var(--line); }
 .principles dt { font-weight: 700; }
@@ -285,8 +280,7 @@ kbd { display: inline-block; min-width: 30px; padding: 2px 8px; text-align: cent
   .steps li { min-height: 0; }
   .auth .brand-panel { order: 2; min-height: 0; padding: 20px; }
   .brand-panel .big, .brand-panel .lead { display: none; }
-  .brand-panel:not(:has(.demo)) { display: none; }
-  .demo { margin: 0; padding: 0; border: 0; }
+  .brand-panel { display: none; }
   .panel { padding: 24px; }
   .page-head { flex-direction: column; margin-bottom: 18px; }
   .page-head:has(.badge) { gap: 8px; }

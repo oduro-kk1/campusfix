@@ -2,7 +2,6 @@
 'use strict';
 
 const PUBLIC_NAV = [['', 'Home'], ['how-it-works', 'How it works'], ['about', 'About'], ['help', 'Help'], ['contact', 'Contact']];
-const DEMO_NOTE = 'Demonstration version: information stays in this browser and no emails are sent.';
 
 function publicLayout(path, content) {
   const u = session.user;
@@ -14,7 +13,7 @@ function publicLayout(path, content) {
       <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="sheet">Menu</button></header>
     <nav id="sheet" class="sheet" aria-label="Menu" hidden><h2>Navigation</h2>${links}${u ? '<a href="#/app/overview">Open workspace</a>' : '<a href="#/login">Log in</a><a href="#/signup">Sign up</a>'}</nav>
     <main id="main" class="pub-main">${content}</main>
-    <footer class="pub-foot"><span>CampusFix / Group 62 / CSM 399</span><a href="#/terms">Terms and conditions</a><a href="#/design-principles">Design principles</a><span>${DEMO_NOTE}</span></footer>`;
+    <footer class="pub-foot"><span>© ${new Date().getFullYear()} CampusFix</span><a href="#/terms">Terms and conditions</a><span>Built by KNUST students</span></footer>`;
 }
 const head = (title, sub, extra = '') => `<div class="page-head"><div><h1 tabindex="-1">${title}</h1><p class="sub">${sub}</p></div>${extra}</div>`;
 const reportHref = loc => {
@@ -34,7 +33,7 @@ function pageHome() {
   return { title: 'Home', html: `<div class="hero"><div class="hero-copy"><h1 tabindex="-1">A better way to report campus faults.</h1>
     <p class="lead">Report a maintenance problem anywhere on the KNUST campus, follow its progress and know when it has been fixed.</p>
     <div class="row"><a class="btn primary big" href="${reportHref()}">Report an issue</a><a class="btn big" href="#/how-it-works">How it works</a></div></div>
-    ${mapSlot('Tap a building to see its faults. These are sample reports.')}</div>
+    ${mapSlot('Tap a building to see its faults')}</div>
     <h2 class="story-title">How CampusFix helps</h2>
     ${story([[0, '01', 'Report', 'Tell us what needs fixing.'], [2, '02', 'Track', 'Follow your report status.'], [3, '03', 'Resolve', 'Get notified when work is done.']])}`,
   mount() { maps.mount({ counts: tally(db.reports), card, key: 'home' }); } };
@@ -64,8 +63,8 @@ function pageContact() {
     <p class="aside">For urgent safety hazards, contact campus security or the facilities office directly.</p></div>`,
   mount() {
     liveRules(rules);
-    submit('#contact', rules, 'Sending…', f => { db.messages.push({ ...f, at: Date.now() }); saveDb(); },
-      () => { $('#contact').innerHTML = '<p class="notice" tabindex="-1">Your message has been saved. Thank you for getting in touch.</p>'; $('.notice').focus(); });
+    submit('#contact', rules, 'Sending…', f => { db.messages.push({ ...f, at: Date.now() }); tellAdmins(`Message from ${f.name}`, `${f.message} (${f.email})`, null); saveDb(); },
+      () => { $('#contact').innerHTML = '<p class="notice" tabindex="-1">Your message has been passed to the administrators. Thank you for getting in touch.</p>'; $('.notice').focus(); });
   } };
 }
 /* Validate, show progress, run the work, and explain any failure in the form. */
@@ -89,22 +88,17 @@ async function goAfterLogin(user, next, loc) {
 }
 
 function pageLogin(q) {
-  const demo = [['ama', 'Reporter'], ['kwame', 'Technician'], ['admin', 'Administrator']];
   const rules = { email: rule.required('Enter your email or username.'), password: rule.required('Enter your password.') };
   const page = authPage('Log in', 'Students, technicians and administrators all log in here.', `<form novalidate id="login">
     ${field({ id: 'email', label: 'Email or username', required: true, auto: 'username' })}
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'current-password' })}
     <div class="between"><label class="check"><input type="checkbox" data-show="password"> Show password</label><a href="#/forgot-password"><strong>Forgot password?</strong></a></div>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Log in</button></form>
-    <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`,
-    `<div class="demo"><h2>Demo accounts</h2><p>Choose one to fill in the form.</p>${demo.map(([id, r]) =>
-      `<button type="button" class="btn" data-demo="${id}">${r}<span>${esc(userById(id).name)}</span></button>`).join('')}<a href="#/demo-inbox">Open demo inbox</a></div>`);
+    <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`);
   page.mount = () => {
     liveRules(rules); showPasswords();
-    $$('[data-demo]').forEach(b => b.onclick = () => {
-      const u = userById(b.dataset.demo);
-      $('#email').value = u.email; $('#password').value = u.password; setError('email'); setError('password'); $('#login .primary').focus();
-    });
+    const as = ['ama', 'kwame', 'admin'].includes(q.get('as')) && userById(q.get('as')); // from the presenter page
+    if (as) { $('#email').value = as.email; $('#password').value = as.password; }
     $('#login').addEventListener('submit', async e => {
       e.preventDefault();
       $('#form-err').textContent = '';
@@ -114,7 +108,7 @@ function pageLogin(q) {
         const u = await busy($('#login .primary'), 'Logging in…', () => request(() => { const me = x => (x.email === email || x.username === email) && x.password === pw; return db.users.find(me) || db.pending.find(me); }));
         if (u?.off) return $('#form-err').textContent = 'This account has been deactivated. Ask a CampusFix administrator to turn it back on.';
         if (u && !userById(u.id)) { // signed up, but not confirmed yet
-          if (u.role !== 'reporter' && !u.approved) return $('#form-err').textContent = 'Your request is still waiting for an administrator. We will email you when it is approved.';
+          if (u.role !== 'reporter' && !u.approved) return $('#form-err').textContent = 'Your request is still waiting for an administrator. Try again once it is approved.';
           if (Date.now() > u.until) await request(() => resend(u.id));
           return startConfirm(u.id);
         }
@@ -129,21 +123,21 @@ function showPasswords(root = document) {
   $$('[data-show]', root).forEach(c => c.onchange = () => c.dataset.show.split(' ').forEach(id => { document.getElementById(id).type = c.checked ? 'text' : 'password'; }));
 }
 function pageForgot() {
-  const page = authPage('Forgot password', 'Enter the email linked to your account.', `<form novalidate id="forgot">
+  const page = authPage('Forgot password', 'Enter the email linked to your account and an administrator will be asked to help.', `<form novalidate id="forgot">
     ${field({ id: 'email', label: 'Email', type: 'email', required: true, auto: 'username' })}
-    <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Send reset link</button></form><p><a href="#/login">Back to log in</a></p>`);
+    <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Ask for a reset</button></form><p><a href="#/login">Back to log in</a></p>`);
   page.mount = () => {
     liveRules({ email: rule.email });
-    submit('#forgot', { email: rule.email }, 'Sending…', () => {}, () => {
-      $('.auth-form').innerHTML = head('Password reset', 'Check your email.') +
-        `<p class="notice">If an account exists for this email, a password reset link has been sent.</p><p class="hint">${DEMO_NOTE}</p><a class="btn" href="#/login">Back to log in</a>`;
+    submit('#forgot', { email: rule.email }, 'Sending…', f => { const u = db.users.find(x => x.email === f.email.toLowerCase()); if (u) { tellAdmins('Password help needed', `${u.name} (${u.email}) cannot log in and asked for a password reset.`, null); saveDb(); } }, () => {
+      $('.auth-form').innerHTML = head('Request sent', 'An administrator will look into it.') +
+        `<p class="notice">If an account uses this email, the administrators have been asked to reset its password.</p><a class="btn" href="#/login">Back to log in</a>`;
       $('h1').focus();
     });
   };
   return page;
 }
 
-/* Where each usability principle appears, for the project write-up. */
+/* Where each usability principle appears, for the project write-up. Opened from the presenter page. */
 const HEURISTICS = [
   ['Visibility of system status', 'A 3D map of KNUST’s buildings that shows where faults are, status labels, a four-stage tracker on every report, unread counts, result counts, and buttons that say what they are doing while they work.'],
   ['Match with the real world', 'Campus building names, everyday fault categories and plain status words. Times read as "2 hours ago".'],

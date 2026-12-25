@@ -73,7 +73,6 @@ body:has(.hero) .pub-main { max-width: none; padding: 0; }
 .how > .campus { background: var(--lawn); border-radius: 12px; padding: 16px; }
 .brand-panel { background: var(--lawn); overflow: hidden; }
 .brand-panel .big { font-weight: 900; }
-.demo { margin-top: 20px; }
 
 /* Lists beside the map */
 .with-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 28px; align-items: start; margin-top: 24px; }
@@ -441,7 +440,7 @@ dialog:has(.plan) { width: min(680px, calc(100vw - 32px)); max-width: none; }
 @media (prefers-reduced-motion: no-preference) { .person.fresh { animation: fresh 1.6s ease-out; } }
 @keyframes fresh { from { background: #FFE9C4; border-color: var(--amber); } }
 
-/* Account requests, confirmation and the demo inbox */
+/* Account requests, confirmation and messages */
 .person.asks { border-color: var(--amber); background: #FFF9EE; }
 .mail-card { max-width: 640px; margin: 14px 0; padding: 16px 18px; border: 1px solid var(--line); border-left: 5px solid var(--blue); border-radius: 10px; background: #fff; }
 .mail-card header { display: grid; gap: 2px; margin-bottom: 8px; } .mail-card header span { color: var(--muted); font-size: 14px; }
@@ -452,7 +451,6 @@ dialog:has(.plan) { width: min(680px, calc(100vw - 32px)); max-width: none; }
 .steps-next { list-style: decimal; display: grid; gap: 10px; margin: 0 0 18px; padding-left: 22px; }
 .check-who { display: grid; gap: 8px; margin: 14px 0; padding: 14px 16px; border-radius: 10px; background: var(--off); }
 .check-who div { display: grid; grid-template-columns: 70px minmax(0, 1fr); } .check-who dt { color: var(--muted); } .check-who dd { font-weight: 700; }
-.demo > a { display: inline-flex; align-items: center; min-height: 44px; }
 .people + .notice { margin-top: 20px; }
 @media (max-width: 767px) { .agent.shut { flex-wrap: wrap; } .agent.shut p { flex: 1 1 0; } .agent.shut .btn { width: 100%; } }
 
