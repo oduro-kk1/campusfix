@@ -1,10 +1,10 @@
 /* Getting an account. Students confirm their KNUST email with a code. Technicians send a request, an
    administrator approves it, and the approval email carries their username and code. Nobody is added to
    db.users until their code is confirmed; until then they wait in db.pending.
-   Real email needs a server, so messages are kept in db.mail and shown on the confirm page. */
+   Codes are emailed when js/mailer.js is set up. Until then they are shown on the confirm page. */
 'use strict';
 
-const CODE_MINUTES = 15, INVITE_DAYS = 7, MAX_TRIES = 5;
+const CODE_MINUTES = 15, INVITE_DAYS = 7, MAX_TRIES = 5, RESEND_SECONDS = 30;
 const TRADES = ['Electrical', 'Plumbing', 'Furniture', 'Sanitation', 'General'];
 const TRADE_NOTE = { General: 'Any fault' };
 const tradeCards = (id, value) => cards({ id, label: 'Trade', cls: 'three', value, hint: 'Used to suggest the right person for each fault.', options: TRADES.map(t => [t, `${icon(t === 'General' ? 'Other' : t)}<strong>${t}</strong>${TRADE_NOTE[t] ? `<small>${TRADE_NOTE[t]}</small>` : ''}`]) });
@@ -25,6 +25,8 @@ function sendCode(p) {
   p.approved
     ? sendMail(p.email, 'Your CampusFix account is approved', `Hello ${p.name}. You can now log in to CampusFix as ${ROLES[p.role] === 'Administrator' ? 'an administrator' : 'a technician'}. Confirm your email with the code below, within ${INVITE_DAYS} days.`, { code: p.code, person: p.id, username: p.username })
     : sendMail(p.email, 'Confirm your CampusFix email', `Hello ${p.name}. Enter the code below to finish creating your account. It works for ${CODE_MINUTES} minutes.`, { code: p.code, person: p.id });
+  const m = db.mail.at(-1);
+  if (mailer.live(m)) { m.state = 'sending'; setTimeout(() => mailer.send(m.id)); } // after the change is saved
 }
 
 function register({ role, name, email, trade, password }) {
@@ -48,6 +50,8 @@ function tellAdmins(title, text, href = '#/app/staff') {
 function resend(id) {
   const p = pendingById(id);
   if (!p) throw new Error('This account has already been confirmed or cancelled. Try logging in.');
+  const last = db.mail.filter(m => m.person === id).at(-1), wait = last?.state === 'sent' ? Math.ceil((last.at + RESEND_SECONDS * 1000 - Date.now()) / 1000) : 0;
+  if (wait > 0) throw new Error(`A code was just sent. Wait ${plural(wait, 'second')} before asking for another.`);
   const before = JSON.stringify(db);
   sendCode(p); saveOr(before);
 }
@@ -95,12 +99,11 @@ function pageSignup() {
     <div id="trade-part" hidden>${tradeCards('trade')}</div>
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Use one you do not use anywhere else.' })}
     ${field({ id: 'password-again', label: 'Confirm password', type: 'password', required: true, auto: 'new-password' })}
-    <label class="check"><input type="checkbox" data-show="password password-again"> Show passwords</label>
     ${agreeBox('reporter')}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Create account</button></form>
     <p>Already have an account? <a href="#/login">Log in</a></p>`);
   page.mount = () => {
-    liveRules(rules); showPasswords();
+    liveRules(rules);
     $('#role').addEventListener('change', () => {
       const [label, hint, button] = SIGNUP[role()];
       $('#email-name').textContent = label; $('#email-hint').textContent = hint; $('#signup .primary').textContent = button;
@@ -120,14 +123,14 @@ function pageSignup() {
 /* ---------- Confirm ---------- */
 let prefill = '';
 function startConfirm(id, code = '') { prefill = code; sessionStorage.setItem('campusfix.confirm', id); location.hash === '#/confirm' ? render() : location.hash = '#/confirm'; }
-const mailCard = (m, act) => `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>To ${esc(m.to)} / ${ago(m.at)}</span></header><p>${esc(m.text)}</p>
+const mailCard = (m, act) => mailer.live(m) ? `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>${ago(m.at)}</span></header><p>Your code goes to <strong>${esc(m.to)}</strong>.</p><p class="mail-state" role="status">${MAIL_STATE[m.state] || ''}</p></article>` : `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>To ${esc(m.to)} / ${ago(m.at)}</span></header><p>${esc(m.text)}</p>
   ${m.username ? `<p>Username: <strong>${esc(m.username)}</strong></p>` : ''}${m.code ? `<p class="code"><span class="sr">Code </span>${m.code}</p>` : ''}${act || ''}</article>`;
 function pageConfirm() {
   const id = sessionStorage.getItem('campusfix.confirm'), p = pendingById(id);
   if (!p) return authPage('Nothing to confirm', 'This account may already be confirmed.', '<div class="row"><a class="btn primary" href="#/login">Log in</a><a class="btn" href="#/signup">Sign up</a></div>');
   const latest = () => db.mail.filter(m => m.person === id).at(-1);
   const rules = { code: v => /^\d{6}$/.test(v.replace(/\s/g, '')) ? '' : 'Enter the 6-digit code.', ...(!p.terms && { agree: mustAgree }) };
-  const page = authPage('Confirm your email', 'Enter the 6-digit code from your message.', `<form novalidate id="confirm">
+  const page = authPage('Confirm your email', latest() && mailer.live(latest()) ? `Enter the 6-digit code we emailed to ${esc(p.email)}.` : 'Enter the 6-digit code from your message.', `<form novalidate id="confirm">
     ${field({ id: 'code', label: 'Code', value: prefill, required: true, auto: 'one-time-code' })}
     ${p.terms ? '' : agreeBox(p.role)}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Confirm and log in</button></form>
@@ -135,6 +138,8 @@ function pageConfirm() {
     <section class="inbox-peek" aria-label="Your message"><p class="hint"><strong>Your message</strong></p><div id="peek">${latest() ? mailCard(latest()) : ''}</div></section>`);
   prefill = '';
   page.mount = () => {
+    const peek = () => { const p = $('#peek'); if (!p) return document.removeEventListener('mail-state', peek); if (latest()) p.innerHTML = mailCard(latest()); };
+    document.addEventListener('mail-state', peek);
     $('#code').inputMode = 'numeric';
     liveRules(rules);
     submit('#confirm', rules, 'Confirming…', f => confirmCode(id, f.code.replace(/\s/g, '')), u => {
@@ -142,7 +147,7 @@ function pageConfirm() {
     });
     $('#resend').onclick = async e => {
       $('#form-err').textContent = '';
-      try { await busy(e.target, 'Sending…', () => request(() => resend(id))); $('#peek').innerHTML = mailCard(latest()); $('#code').value = ''; $('#code').focus(); toast('A new code was sent. The old one no longer works.'); }
+      try { await busy(e.target, 'Sending…', () => request(() => resend(id))); $('#peek').innerHTML = mailCard(latest()); $('#code').value = ''; $('#code').focus(); toast('You have a new code. The old one no longer works.'); }
       catch (x) { $('#form-err').textContent = failText(x); }
     };
   };
@@ -152,7 +157,7 @@ function pageConfirm() {
 /* ---------- Messages: everything the site would email, opened from the presenter page ---------- */
 function pageInbox() {
   const list = [...db.mail].reverse();
-  const usable = m => m.code && pendingById(m.person)?.code === m.code && !session.user;
+  const usable = m => m.code && !mailer.live(m) && pendingById(m.person)?.code === m.code && !session.user;
   return { title: 'Messages', html: `<div class="inbox">${head('Messages', 'Confirmations and account updates from CampusFix.')}
     ${list.length ? list.map(m => mailCard(m, usable(m) ? `<button type="button" class="btn primary" data-confirm="${m.person}">Confirm and log in</button>` : '')).join('') : empty('No messages yet', 'Sign up, or approve a technician, and the message will appear here.', '<a class="btn" href="#/signup">Sign up</a>')}</div>`,
   mount() { $$('[data-confirm]').forEach(b => b.onclick = () => startConfirm(b.dataset.confirm, pendingById(b.dataset.confirm)?.code)); } };

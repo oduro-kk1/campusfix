@@ -416,8 +416,7 @@ function pageSettings() {
     };
     $('#pass').onclick = async () => {
       const rules = { 'pw-old': (_, v) => !v ? 'Enter your current password.' : v === session.user.password ? '' : 'That is not your current password.', 'pw-new': rule.newPassword, 'pw-again': (_, v) => v && v === $('#pw-new').value ? '' : 'The new passwords do not match.' };
-      const r = await dialog({ title: 'Change password', confirm: 'Update password', body: field({ id: 'pw-old', label: 'Current password', type: 'password', required: true, auto: 'current-password' }) + field({ id: 'pw-new', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Use one you do not use anywhere else.' }) + field({ id: 'pw-again', label: 'Confirm new password', type: 'password', required: true, auto: 'new-password' }) + '<label class="check"><input type="checkbox" data-show="pw-old pw-new pw-again"> Show passwords</label>',
-        onOpen: d => showPasswords(d),
+      const r = await dialog({ title: 'Change password', confirm: 'Update password', body: field({ id: 'pw-old', label: 'Current password', type: 'password', required: true, auto: 'current-password' }) + field({ id: 'pw-new', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Use one you do not use anywhere else.' }) + field({ id: 'pw-again', label: 'Confirm new password', type: 'password', required: true, auto: 'new-password' }),
         onConfirm: async send => { if (!checkForm(rules)) return false; const v = $('#pw-new').value; await send(() => { session.user.password = v; saveDb(); }); } });
       if (r === 'confirm') toast('Password updated.');
     };

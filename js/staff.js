@@ -102,7 +102,7 @@ async function settle(id, act, button) {
   if (!p) { render(true); return toast('This request has already been dealt with.'); }
   const name = esc(p.name);
   if (act === 'resend') {
-    try { await busy(button, 'Sending…', () => request(() => { adminOnly(); resend(id); })); toast(`${p.name} has a new code. It shows when they log in.`); } catch (e) { toast(failText(e)); }
+    try { await busy(button, 'Sending…', () => request(() => { adminOnly(); resend(id); })); toast(`${p.name} has a new code. They enter it when they log in.`); } catch (e) { toast(failText(e)); }
     return;
   }
   const yes = act === 'approve', word = yes ? 'Approve' : p.approved ? 'Cancel invitation' : 'Decline';
@@ -133,9 +133,9 @@ async function staffForm(u) {
     body: (u ? '' : cards({ id: 's-role', label: 'Role', options: [['technician', '<strong>Technician</strong><small>Sees and repairs the jobs assigned to them</small>'], ['admin', '<strong>Administrator</strong><small>Sees every report and manages staff</small>']] })) +
       field({ id: 's-name', label: 'Full name', value: u?.name, required: true, max: 60, auto: 'off' }) + field({ id: 's-email', label: 'Email', type: 'email', value: u?.email, required: true, auto: 'off', hint: emailHint(u?.role) }) +
       `<div id="trade-part" ${u?.role === 'technician' ? '' : 'hidden'}>${trade}</div>` +
-      (u ? '' : field({ id: 's-password', label: 'Temporary password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Give it to them yourself. They get their username and a code when they first log in.' }) + '<label class="check"><input type="checkbox" data-show="s-password"> Show password</label>'),
+      (u ? '' : field({ id: 's-password', label: 'Temporary password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Give it to them yourself. They get their username and a code when they first log in.' })),
     onOpen: d => {
-      liveRules(rules); showPasswords(d);
+      liveRules(rules);
       if (!u) $('#s-role').addEventListener('change', () => { $('#trade-part').hidden = role() !== 'technician'; $('#s-email-hint').textContent = emailHint(role()); const m = $('#s-email'); if (m.value) setError('s-email', rules['s-email'](m.value.trim())); });
     },
     onConfirm: async send => {

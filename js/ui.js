@@ -21,6 +21,15 @@ function badge(report) {
 }
 
 /* ---------- Form fields ---------- */
+/* Closed eye while the password is hidden, open eye while it can be read. */
+const EYE = '<svg class="ico shut" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500c2.200 3.300 5.400 5 9 5s6.800-1.700 9-5M5.500 12.500L3.500 15M9.500 14.300L8.700 17.300M14.500 14.300l.8 3M18.500 12.500l2 2.500"/></svg><svg class="ico open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12C4.700 8 8 6 12 6s7.300 2 9.500 6c-2.200 4-5.500 6-9.500 6s-7.300-2-9.500-6z"/><circle cx="12" cy="12" r="3"/></svg>';
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-eye]');
+  if (!b) return;
+  const show = b.getAttribute('aria-pressed') !== 'true';
+  document.getElementById(b.dataset.eye).type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', show);
+});
 function field({ id, label, type = 'text', value = '', required, hint, max, options, placeholder, auto, rows = 4, control }) {
   const describe = `aria-describedby="${hint ? id + '-hint ' : ''}${id}-err"`;
   const attrs = `id="${id}" name="${id}" ${describe} ${required ? 'aria-required="true"' : ''} ${max ? `maxlength="${max}"` : ''} ${auto ? `autocomplete="${auto}"` : ''} ${placeholder && !options ? `placeholder="${esc(placeholder)}"` : ''}`;
@@ -29,6 +38,7 @@ function field({ id, label, type = 'text', value = '', required, hint, max, opti
         const [v, t, off] = Array.isArray(o) ? o : [o, o];
         return `<option value="${esc(v)}" ${v === value ? 'selected' : ''} ${off ? 'disabled' : ''}>${esc(t)}</option>`; }).join('')}</select>`
     : type === 'textarea' ? `<textarea rows="${rows}" ${attrs}>${esc(value)}</textarea>`
+    : type === 'password' ? `<div class="pw"><input type="password" value="${esc(value)}" ${attrs}><button type="button" class="eye" data-eye="${id}" aria-label="Show ${label.toLowerCase()}" aria-pressed="false">${EYE}</button></div>`
     : `<input type="${type}" value="${esc(value)}" ${attrs}>`;
   return `<div class="field" data-field="${id}">
     <div class="label-row"><label for="${id}">${label}${required ? ' <span aria-hidden="true">*</span>' : ''}</label>

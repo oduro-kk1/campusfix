@@ -92,11 +92,11 @@ function pageLogin(q) {
   const page = authPage('Log in', 'Students, technicians and administrators all log in here.', `<form novalidate id="login">
     ${field({ id: 'email', label: 'Email or username', required: true, auto: 'username' })}
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'current-password' })}
-    <div class="between"><label class="check"><input type="checkbox" data-show="password"> Show password</label><a href="#/forgot-password"><strong>Forgot password?</strong></a></div>
+    <p class="forgot"><a href="#/forgot-password"><strong>Forgot password?</strong></a></p>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Log in</button></form>
     <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`);
   page.mount = () => {
-    liveRules(rules); showPasswords();
+    liveRules(rules);
     const as = ['ama', 'kwame', 'admin'].includes(q.get('as')) && userById(q.get('as')); // from the presenter page
     if (as) { $('#email').value = as.email; $('#password').value = as.password; }
     $('#login').addEventListener('submit', async e => {
@@ -118,9 +118,6 @@ function pageLogin(q) {
     });
   };
   return page;
-}
-function showPasswords(root = document) {
-  $$('[data-show]', root).forEach(c => c.onchange = () => c.dataset.show.split(' ').forEach(id => { document.getElementById(id).type = c.checked ? 'text' : 'password'; }));
 }
 function pageForgot() {
   const page = authPage('Forgot password', 'Enter the email linked to your account and an administrator will be asked to help.', `<form novalidate id="forgot">

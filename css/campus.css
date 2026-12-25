@@ -482,3 +482,17 @@ nav.bottom a + a::before { left: 0; top: 14px; bottom: 14px; width: 1px; backgro
 .terms li::marker { font-weight: 700; }
 .terms-scroll { max-height: 52vh; overflow: auto; padding-right: 8px; }
 .photo.camera-only .shoot { display: block; }
+
+/* Eye button inside password boxes */
+.pw { position: relative; margin-top: 6px; }
+.pw input:not([type=checkbox]) { margin-top: 0; padding-right: 52px; }
+.pw input::-ms-reveal { display: none; }
+.eye { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.eye:hover { color: var(--forest); }
+.eye .ico { width: 22px; height: 22px; }
+.eye[aria-pressed=false] .open, .eye[aria-pressed=true] .shut { display: none; }
+.forgot { text-align: right; margin-bottom: 8px; }
+.forgot a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Where a confirmation email has got to */
+.mail-state { margin-top: 10px; font-weight: 700; }
