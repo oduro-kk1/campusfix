@@ -25,7 +25,7 @@ const story = steps => `<div class="story" role="group" aria-label="Follow one r
 
 function pageHome() {
   const card = loc => {
-    const rs = newest(db.reports.filter(r => r.location === loc)), open = rs.filter(r => r.status !== 'resolved').length;
+    const rs = newest(board().filter(r => r.location === loc)), open = rs.filter(r => r.status !== 'resolved').length;
     return `<p>${open ? `${plural(open, 'fault')} still open here.` : rs.length ? 'Everything reported here has been fixed.' : 'No faults reported here.'}</p>
       <ul class="picked">${rs.slice(0, 3).map(r => `<li><span>${icon(r.category)} ${esc(r.title)}</span>${badge(r)}</li>`).join('')}</ul>
       <a class="btn" href="${reportHref(loc)}">Report a fault here</a>`;
@@ -36,7 +36,7 @@ function pageHome() {
     ${mapSlot('Tap a building to see its faults')}</div>
     <h2 class="story-title">How CampusFix helps</h2>
     ${story([[0, '01', 'Report', 'Tell us what needs fixing.'], [2, '02', 'Track', 'Follow your report status.'], [3, '03', 'Resolve', 'Get notified when work is done.']])}`,
-  mount() { maps.mount({ counts: tally(db.reports), card, key: 'home' }); } };
+  mount() { maps.mount({ counts: tally(board()), card, key: 'home' }); } };
 }
 function pageHow() {
   return { title: 'How it works', html: head('How it works', 'Four steps from reporting a fault to resolution. Choose a step to watch it happen.') +
@@ -63,7 +63,7 @@ function pageContact() {
     <p class="aside">For urgent safety hazards, contact campus security or the facilities office directly.</p></div>`,
   mount() {
     liveRules(rules);
-    submit('#contact', rules, 'Sending…', f => { db.messages.push({ ...f, at: Date.now() }); tellAdmins(`Message from ${f.name}`, `${f.message} (${f.email})`, null); saveDb(); },
+    submit('#contact', rules, 'Sending…', f => act('contact', f),
       () => { $('#contact').innerHTML = '<p class="notice" tabindex="-1">Your message has been passed to the administrators. Thank you for getting in touch.</p>'; $('.notice').focus(); });
   } };
 }
@@ -81,10 +81,10 @@ function submit(selector, rules, label, work, after) {
 const authPage = (title, sub, form, extra = '') => ({ title, html: `<div class="auth"><section class="panel brand-panel"><p class="big">CampusFix</p>
   <p class="lead">A simple way for students and staff to report campus maintenance issues.</p>${extra}</section>
   <section class="auth-form">${head(title, sub)}${form}</section></div>` });
-async function goAfterLogin(user, next, loc) {
-  if (!await agreedToTerms(user)) return;
-  session.set(user.id);
-  location.hash = user.role === 'reporter' && next === 'report' ? '#/app/report' + (loc ? '?loc=' + encodeURIComponent(loc) : '') : '#/app/overview';
+async function goAfterLogin(id, next, loc) {
+  session.set(id);
+  if (!await agreedToTerms(session.user)) return session.set(null);
+  location.hash = session.user.role === 'reporter' && next === 'report' ? '#/app/report' + (loc ? '?loc=' + encodeURIComponent(loc) : '') : '#/app/overview';
 }
 
 function pageLogin(q) {
@@ -97,43 +97,24 @@ function pageLogin(q) {
     <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`);
   page.mount = () => {
     liveRules(rules);
-    const as = ['ama', 'kwame', 'admin'].includes(q.get('as')) && userById(q.get('as')); // from the presenter page
-    if (as) { $('#email').value = as.email; $('#password').value = as.password; }
+    const as = SAMPLE_LOGINS[q.get('as')]; // from the presenter page
+    if (as) { $('#email').value = as; if (!API) $('#password').value = 'campus123'; }
     $('#login').addEventListener('submit', async e => {
       e.preventDefault();
       $('#form-err').textContent = '';
       if (!checkForm(rules)) return;
-      const email = $('#email').value.trim().toLowerCase(), pw = $('#password').value;
       try {
-        const u = await busy($('#login .primary'), 'Logging in…', () => request(() => { const me = x => (x.email === email || x.username === email) && x.password === pw; return db.users.find(me) || db.pending.find(me); }));
-        if (u?.off) return $('#form-err').textContent = 'This account has been deactivated. Ask a CampusFix administrator to turn it back on.';
-        if (u && !userById(u.id)) { // signed up, but not confirmed yet
-          if (u.role !== 'reporter' && !u.approved) return $('#form-err').textContent = 'Your request is still waiting for an administrator. Try again once it is approved.';
-          if (Date.now() > u.until) await request(() => resend(u.id));
-          return startConfirm(u.id);
-        }
-        if (u) return goAfterLogin(u, q.get('next'), q.get('loc'));
-        setError('password', 'Incorrect login details.'); $('#password').select();
-      } catch (x) { $('#form-err').textContent = failText(x); }
+        const r = await busy($('#login .primary'), 'Logging in…', () => request(() => act('login', { email: $('#email').value.trim(), password: $('#password').value })));
+        if (r.waiting) return startConfirm(r.waiting); // approved or signed up, but not confirmed yet
+        await goAfterLogin(r.login, q.get('next'), q.get('loc'));
+      } catch (x) {
+        if (x.field !== 'password') return $('#form-err').textContent = failText(x);
+        setError('password', x.message); $('#password').select();
+      }
     });
   };
   return page;
 }
-function pageForgot() {
-  const page = authPage('Forgot password', 'Enter the email linked to your account and an administrator will be asked to help.', `<form novalidate id="forgot">
-    ${field({ id: 'email', label: 'Email', type: 'email', required: true, auto: 'username' })}
-    <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Ask for a reset</button></form><p><a href="#/login">Back to log in</a></p>`);
-  page.mount = () => {
-    liveRules({ email: rule.email });
-    submit('#forgot', { email: rule.email }, 'Sending…', f => { const u = db.users.find(x => x.email === f.email.toLowerCase()); if (u) { tellAdmins('Password help needed', `${u.name} (${u.email}) cannot log in and asked for a password reset.`, null); saveDb(); } }, () => {
-      $('.auth-form').innerHTML = head('Request sent', 'An administrator will look into it.') +
-        `<p class="notice">If an account uses this email, the administrators have been asked to reset its password.</p><a class="btn" href="#/login">Back to log in</a>`;
-      $('h1').focus();
-    });
-  };
-  return page;
-}
-
 /* Where each usability principle appears, for the project write-up. Opened from the presenter page. */
 const HEURISTICS = [
   ['Visibility of system status', 'A 3D map of KNUST’s buildings that shows where faults are, status labels, a four-stage tracker on every report, unread counts, result counts, and buttons that say what they are doing while they work.'],

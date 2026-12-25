@@ -496,3 +496,6 @@ nav.bottom a + a::before { left: 0; top: 14px; bottom: 14px; width: 1px; backgro
 
 /* Where a confirmation email has got to */
 .mail-state { margin-top: 10px; font-weight: 700; }
+
+/* While a sleeping server wakes */
+.waking { min-height: 70vh; display: grid; place-content: center; text-align: center; padding: 20px; }

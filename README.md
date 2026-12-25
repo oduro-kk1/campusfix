@@ -1,15 +1,40 @@
 # CampusFix
 
-Report, track and resolve maintenance faults on the KNUST campus. A front-end course project by Group 62.
-
-Open `index.html` in a browser, or use the GitHub Pages link. There is nothing to install.
+Report, track and resolve maintenance faults on the KNUST campus. A course project by Group 62.
 
 - Reporters pin a fault on the map and add a photo, indoors or outdoors (street lights, benches, walkways).
-- Administrators assign technicians, with help from a rule-based assistant.
-- Administrators also create, edit and deactivate staff accounts. Students sign up with an @st.knust.edu.gh email and confirm it with a code; technicians send a request that an administrator approves. Codes are emailed through EmailJS (js/mailer.js).
+- Administrators assign technicians, with help from a rule-based assistant, and manage staff accounts.
 - Technicians get directions, start the work and mark it resolved with a photo of the repair.
+- Students sign up with an @st.knust.edu.gh email and confirm it with an emailed code. Technicians send a request that an administrator approves. A forgotten password is reset with an emailed code.
 - Everyone agrees to terms and conditions for their role.
 
-The people and reports it starts with are examples, data is saved only in the browser that made it, and sign-in is not secure. Do not enter a real password.
+## How it is built
+
+| Part | Where | What it does |
+|---|---|---|
+| Website | `index.html`, `css`, `js` | Plain HTML, CSS and JavaScript, with nothing to build |
+| Rules | `js/core.js` | Who may do what. The server and the browser run this same file |
+| Server | `server/index.js` | Node.js. Accounts, sessions, limits, photos and email |
+| Storage | `server/storage.js` | PostgreSQL, or a file when there is no database |
+
+`js/config.js` holds the server's address. While it is empty the website keeps everything in one browser and shares nothing between devices.
+
+## Run it
+
+Install Node.js 20 or newer, then:
+
+    cd server
+    npm install
+    npm start
+
+Open http://localhost:5170. The password for the example people is printed the first time it starts. To start over, stop the server and delete `server/data`.
+
+`npm test` starts a real server and checks it as several phones at once.
+
+## Settings
+
+`DATABASE_URL`, `DEMO_PASSWORD`, `EMAILJS_SERVICE`, `EMAILJS_TEMPLATE`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY`, `SITE_ORIGINS`. They are explained at the top of `server/index.js`. `render.yaml` sets up the server on Render. Never commit a private key, database address or password.
+
+The people and reports CampusFix starts with are examples.
 
 Map data © OpenStreetMap contributors, by way of OpenFreeMap. Imagery © Esri, Maxar, Earthstar Geographics.

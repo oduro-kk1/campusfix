@@ -1,0 +1,27 @@
+# Tells Render how to run the CampusFix server on its free plan.
+# The values marked sync: false are asked for when the service is created, and are never kept in this repository.
+services:
+  - type: web
+    name: campusfix
+    runtime: node
+    plan: free
+    buildCommand: npm install --prefix server --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: EMAILJS_PRIVATE_KEY
+        sync: false
+      - key: EMAILJS_PUBLIC_KEY
+        value: KYBIAh4IJhWSvf2vm
+      - key: EMAILJS_SERVICE
+        value: service_jvpg7ku
+      - key: EMAILJS_TEMPLATE
+        value: template_lformhu
+      - key: SITE_ORIGINS
+        value: https://oduro-kk1.github.io

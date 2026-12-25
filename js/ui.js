@@ -212,6 +212,10 @@ const failText = x => x.message === 'connection' ? 'The connection was interrupt
 /* ---------- Toasts ---------- */
 /* Leaves by itself, always: pointing at it or focusing it only holds it for a while, because it can
    appear under a pointer that is not moving. One offering Undo also goes when the page changes. */
+/* What the Undo button does: take the change back, redraw, and say how it went. */
+const revert = (undo, redraw = () => render(true)) => async () => {
+  try { await undo(); redraw(); toast('Change undone.'); } catch (x) { render(true); toast(failText(x)); }
+};
 function toast(message, undo) {
   const t = document.createElement('div'), born = Date.now(), life = undo ? 6000 : 4000;
   t.className = 'toast' + (undo ? ' undoable' : '');
@@ -262,6 +266,6 @@ const FAQ = [
   ['How do I report a street light, bench or something else outdoors?', 'On Report an issue choose Outdoors, pick what needs fixing or name it yourself, then press Ping my location while you are standing beside it. You can drag the pin to correct it.'],
   ['What makes a good report?', 'Be detailed and specific: what is broken, exactly where it is, when it started and whether it is dangerous. Add a photo if you can do so safely.'],
   ['How do I get an account?', 'Students sign up with their @st.knust.edu.gh email and confirm it with a code. Technicians choose Technician on the Sign up page; an administrator checks their name and email, then they log in to get their username and confirm with a code. Administrators are added by another administrator.'],
-  ['I forgot my password. What should I do?', 'Choose Forgot password? on the log in page and enter the email you log in with. An administrator will be asked to help.'],
+  ['I forgot my password. What should I do?', 'Choose Forgot password? on the log in page and enter the email you log in with. You will be sent a code to choose a new one.'],
 ];
 const faqHtml = () => `<div class="faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`;

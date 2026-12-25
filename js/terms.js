@@ -7,7 +7,7 @@ const TERMS = {
     ['About CampusFix', 'CampusFix is built and run by KNUST students as a course project. It is not an official university service, and some of the reports it shows are examples. If a repair cannot wait, contact the maintenance office as well.'],
     ['Your account', 'Use your own name and email, keep your password private and do not share your account. You are responsible for what is done with it.'],
     ['Acceptable use', 'Use CampusFix only for maintenance on the KNUST campus. Do not send false, abusive or repeated reports, and do not try to reach pages or data that are not meant for you.'],
-    ['Your information', 'CampusFix keeps your name, email, reports, photos and pinned spots. They are stored in the browser you use.' + (mailer.on ? ' When you join, your name, email and code go to EmailJS, which sends the confirmation email.' : '') + ' When you ask for directions, your start point goes to an OpenStreetMap route service.'],
+    ['Your information', 'CampusFix keeps your name, email, reports, photos and pinned spots. ' + (API ? 'They are stored on the CampusFix server. Administrators can see your reports, and a technician sees your name on the jobs they are given.' : 'They are stored in the browser you use.') + ' When you are sent a code, your name, email and the code go to EmailJS, which delivers it. When you ask for directions, your start point goes to an OpenStreetMap route service.'],
     ['Photos', 'Photograph the fault, not people. Do not upload faces, documents or anything private.'],
     ['Emergencies', 'CampusFix is not an emergency service. For fire, exposed live wires, injury or crime, contact campus security straight away.'],
     ['Breaking these terms', 'An administrator may decline, deactivate or limit an account that breaks these terms.'],
@@ -51,7 +51,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-term
 async function agreedToTerms(user) {
   if (user.terms) return true;
   const r = await dialog({ title: 'Please agree to the terms', cancel: 'Not now', confirm: 'Continue', body: `<p>CampusFix now has terms and conditions. You need to agree once to carry on.</p>${agreeBox(user.role)}`,
-    onConfirm: async send => { if (!checkForm({ agree: mustAgree })) return false; await send(() => { userById(user.id).terms = Date.now(); saveDb(); }); } });
+    onConfirm: async send => { if (!checkForm({ agree: mustAgree })) return false; await send(() => act('agree')); } });
   return r === 'confirm';
 }
 

@@ -150,8 +150,7 @@ function ask(text) {
 }
 
 /* ---------- Actions ---------- */
-const several = undos => () => [...undos].reverse().forEach(u => u());
-const afterAgent = (message, undo) => { render(true); $('#agent-title')?.focus({ preventScroll: true }); toast(message, () => { undo(); render(true); toast('Change undone.'); }); };
+const afterAgent = (message, undo) => { render(true); $('#agent-title')?.focus({ preventScroll: true }); toast(message, revert(undo)); };
 
 async function reviewPlan() {
   loadDb();
@@ -167,23 +166,17 @@ async function reviewPlan() {
     onConfirm: async (send, d) => {
       const picks = $$('.plan select', d).map((s, i) => [plan[i].r.id, s.value]).filter(p => p[1]);
       if (!picks.length) { $('[data-dlg-err]', d).textContent = 'Choose a technician for at least one report.'; return false; }
-      const undos = await send(() => { const u = []; try { for (const [id, t] of picks) if (reportById(id) && !reportById(id).tech) u.push(assignReport(id, t)); } catch (e) { several(u)(); throw e; } return u; });
-      done = undos.length; undo = several(undos);
+      undo = await send(() => undoable('assignMany', { picks })); done = undo.done;
     } });
   if (res !== 'confirm') return;
   if (done) afterAgent(`${plural(done, 'report')} assigned. The technicians have been notified.`, undo);
   else { render(true); toast('Those reports were already assigned.'); }
 }
 async function remind(button) {
-  let undos;
-  try {
-    undos = await busy(button, 'Sending…', () => request(() => facts().slow.map(r => changeReport(r.id, x => {
-      x.reminded = Date.now();
-      x.activity.push({ type: 'Reminder', text: userById(x.tech).name + ' reminded', at: Date.now() });
-      notify(x.tech, 'Please start this job', `${x.id} ${x.title} has waited ${age(x)}.`, x.id);
-    }))));
-  } catch (e) { return toast(failText(e)); }
-  afterAgent(`${plural(undos.length, 'reminder')} sent.`, several(undos));
+  let undo;
+  try { undo = await busy(button, 'Sending…', () => request(() => undoable('remind', { ids: facts().slow.map(r => r.id) }))); }
+  catch (e) { return toast(failText(e)); }
+  afterAgent(`${plural(undo.done, 'reminder')} sent.`, undo);
 }
 function speak(button) {
   const on = button.getAttribute('aria-pressed') === 'true';

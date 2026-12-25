@@ -5,67 +5,6 @@
 const staff = () => db.users.filter(u => u.role !== 'reporter');
 const openJobs = id => db.reports.filter(r => r.tech === id && r.status !== 'resolved');
 
-/* ---------- Changes. Each checks the role again, as a real server must. ---------- */
-function adminOnly() { if (session.user?.role !== 'admin') throw new Error('Only an administrator can change staff accounts.'); }
-function emailFits(role, email) { const problem = rule.emailFor(role, email); if (problem) throw new Error(problem); }
-/* Accounts an administrator adds are approved already, but the person still confirms their email. */
-function addStaff({ name, email, role, trade, password }) {
-  adminOnly(); emailFits(role, email);
-  if (emailTaken(email)) throw new Error('Another account already uses this email.');
-  const before = JSON.stringify(db), p = { id: newId(), name, email: email.toLowerCase(), password, role, ...(role === 'technician' && { trade }), at: Date.now(), username: usernameFor(name), approved: Date.now(), invitedBy: session.user.id };
-  db.pending = db.pending.filter(x => x.email !== p.email);
-  db.pending.push(p); sendCode(p);
-  saveOr(before);
-  return p.id;
-}
-function approve(id) {
-  adminOnly();
-  const p = pendingById(id);
-  if (!p || p.approved) throw new Error('This request has already been dealt with.');
-  const before = JSON.stringify(db);
-  p.approved = Date.now(); p.username = usernameFor(p.name); sendCode(p);
-  saveOr(before);
-}
-function removePending(id) {
-  adminOnly();
-  const p = pendingById(id);
-  if (!p) throw new Error('This request has already been dealt with.');
-  const before = JSON.stringify(db);
-  db.pending = db.pending.filter(x => x.id !== id);
-  sendMail(p.email, p.approved ? 'Your CampusFix invitation was cancelled' : 'Your CampusFix request was declined', `Hello ${p.name}. ${p.approved ? 'Your invitation to CampusFix has been cancelled.' : 'An administrator did not approve your request.'} Contact the maintenance office if you think this is a mistake.`);
-  saveOr(before);
-}
-function editStaff(id, { name, email, trade }) {
-  adminOnly();
-  if (emailTaken(email, id)) throw new Error('Another account already uses this email.');
-  const before = JSON.stringify(db), u = userById(id);
-  if (email.toLowerCase() !== u.email) emailFits(u.role, email);
-  Object.assign(u, { name, email: email.toLowerCase() }, u.role === 'technician' && { trade });
-  saveOr(before);
-}
-/* Deactivating a technician sends their open jobs back to be assigned again. Returns an undo. */
-function setActive(id, on) {
-  adminOnly();
-  if (id === session.user.id) throw new Error('You cannot deactivate your own account.');
-  const before = JSON.stringify(db), known = new Set(db.notifications.map(n => n.id)), jobs = on ? [] : structuredClone(openJobs(id));
-  on ? delete userById(id).off : userById(id).off = Date.now();
-  jobs.forEach(({ id: job }) => {
-    const r = reportById(job);
-    r.tech = null; r.status = 'pending';
-    r.activity.push({ type: 'Pending', text: 'Waiting for a new technician', at: Date.now() });
-    notify(r.reporter, 'Report updated', `${job} is waiting for a new technician.`, job);
-  });
-  const sent = db.notifications.filter(n => !known.has(n.id)).map(n => n.id);
-  saveOr(before);
-  return () => {
-    loadDb();
-    on ? userById(id).off = Date.now() : delete userById(id).off;
-    jobs.forEach(old => { db.reports[db.reports.findIndex(r => r.id === old.id)] = old; });
-    db.notifications = db.notifications.filter(n => !sent.includes(n.id));
-    saveDb();
-  };
-}
-
 /* ---------- Page ---------- */
 const initials = u => (u.name.match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => w[0]).filter((c, i, a) => !i || i === a.length - 1).join('').toUpperCase();
 function person(u) {
@@ -96,24 +35,26 @@ function pageStaff() {
     $$('[data-staff]').forEach(b => b.onclick = () => { loadDb(); const u = userById(b.dataset.id); b.dataset.staff === 'edit' ? staffForm(u) : switchStaff(u, b.dataset.staff === 'on'); });
   } };
 }
-async function settle(id, act, button) {
+async function settle(id, choice, button) {
   loadDb();
   const p = pendingById(id);
   if (!p) { render(true); return toast('This request has already been dealt with.'); }
   const name = esc(p.name);
-  if (act === 'resend') {
-    try { await busy(button, 'Sending…', () => request(() => { adminOnly(); resend(id); })); toast(`${p.name} has a new code. They enter it when they log in.`); } catch (e) { toast(failText(e)); }
+  if (choice === 'resend') {
+    try { await busy(button, 'Sending…', () => request(() => act('resend', { id }))).then(r => toast(r.waiting.mail.state === 'failed' ? NOT_SENT : `${p.name} has a new code. They enter it when they log in.`)); } catch (e) { toast(failText(e)); }
     return;
   }
-  const yes = act === 'approve', word = yes ? 'Approve' : p.approved ? 'Cancel invitation' : 'Decline';
+  const yes = choice === 'approve', word = yes ? 'Approve' : p.approved ? 'Cancel invitation' : 'Decline';
+  let mailed;
   const res = await dialog({ title: yes ? `Approve ${name}?` : p.approved ? `Cancel ${name}’s invitation?` : `Decline ${name}?`, confirm: word, cancel: 'Go back', busyLabel: yes ? 'Approving…' : 'Saving…', safe: !yes,
     body: yes ? `<p>Check that this is someone you know.</p><dl class="check-who"><div><dt>Name</dt><dd>${name}</dd></div><div><dt>Email</dt><dd>${esc(p.email)}</dd></div><div><dt>Trade</dt><dd>${p.trade}</dd></div></dl><p>They get their username and a code the first time they log in.</p>`
       : `<p>They will not be able to log in. They can ask again later.</p>`,
-    onConfirm: async send => { await send(() => yes ? approve(id) : removePending(id)); } });
+    onConfirm: async send => { mailed = (await send(() => act(yes ? 'approve' : 'removePending', { id }))).mailed; } });
   if (res !== 'confirm') return;
   yes ? backTo(id) : (render(true), $('h1').focus({ preventScroll: true }));
-  toast(yes ? `Approved. ${p.name} can now log in and confirm.` : `${p.name} was removed from the list.`);
+  toast(mailed === false ? NOT_SENT : yes ? `Approved. ${p.name} can now log in and confirm.` : `${p.name} was removed from the list.`);
 }
+const NOT_SENT = 'The account is ready, but the email could not be sent. Press Resend to try again.';
 const backTo = id => { render(true); const p = document.getElementById('p-' + id); p?.classList.add('fresh'); $('button', p || document)?.focus({ preventScroll: true }); p?.scrollIntoView({ block: 'nearest' }); };
 
 const emailHint = role => role === 'technician' ? 'A personal email is fine. They log in with it.' : role === 'admin' ? 'Must end in @knust.edu.gh or @st.knust.edu.gh.' : 'Technicians can use a personal email. Administrators need a KNUST one.';
@@ -128,7 +69,7 @@ async function staffForm(u) {
     ...(!u && { 's-password': rule.newPassword }),
   };
   const trade = tradeCards('s-trade', u?.trade);
-  let id = u?.id, name;
+  let id = u?.id, name, mailed;
   const res = await dialog({ title: u ? 'Edit staff account' : 'Add staff', confirm: u ? 'Save changes' : 'Create account', busyLabel: u ? 'Saving…' : 'Creating…',
     body: (u ? '' : cards({ id: 's-role', label: 'Role', options: [['technician', '<strong>Technician</strong><small>Sees and repairs the jobs assigned to them</small>'], ['admin', '<strong>Administrator</strong><small>Sees every report and manages staff</small>']] })) +
       field({ id: 's-name', label: 'Full name', value: u?.name, required: true, max: 60, auto: 'off' }) + field({ id: 's-email', label: 'Email', type: 'email', value: u?.email, required: true, auto: 'off', hint: emailHint(u?.role) }) +
@@ -142,12 +83,12 @@ async function staffForm(u) {
       if (!checkForm(rules)) return false;
       const v = k => $('#s-' + k).value.trim(), data = { name: v('name'), email: v('email'), role: role(), trade: $('#s-trade').value, password: u ? '' : $('#s-password').value };
       name = data.name;
-      const made = await send(() => u ? editStaff(u.id, data) : addStaff(data));
-      id = id || made;
+      const made = await send(() => act(u ? 'editStaff' : 'addStaff', { ...data, ...(u && { id: u.id }) }));
+      id = id || made.id; mailed = made.mailed;
     } });
   if (res !== 'confirm') return;
   backTo(id);
-  toast(u ? `${name}’s details were updated.` : `${name} was added. They confirm with a code when they first log in.`);
+  toast(mailed === false ? NOT_SENT : u ? `${name}’s details were updated.` : `${name} was added. They confirm with a code when they first log in.`);
 }
 async function switchStaff(u, on) {
   const jobs = openJobs(u.id).length;
@@ -155,8 +96,8 @@ async function switchStaff(u, on) {
   const res = await dialog({ title: `${on ? 'Reactivate' : 'Deactivate'} ${esc(u.name)}?`, confirm: on ? 'Reactivate' : 'Deactivate', safe: !on,
     body: on ? `<p>They will be able to log in again${u.role === 'technician' ? ' and be given new jobs. Their old jobs stay where they are' : ''}.</p>`
       : `<p>They will be logged out and will not be able to log in. Their past work stays on record.</p>${jobs ? `<p class="notice">Their ${plural(jobs, 'open job')} will go back to Pending and wait for a new technician.</p>` : ''}`,
-    onConfirm: async send => { undo = await send(() => setActive(u.id, on)); } });
+    onConfirm: async send => { undo = await send(() => undoable('setActive', { id: u.id, on })); } });
   if (res !== 'confirm') return;
   backTo(u.id);
-  toast(`${u.name} was ${on ? 'reactivated' : 'deactivated'}.${!on && jobs ? ` ${plural(jobs, 'report')} now ${jobs === 1 ? 'needs' : 'need'} a technician.` : ''}`, () => { undo(); backTo(u.id); toast('Change undone.'); });
+  toast(`${u.name} was ${on ? 'reactivated' : 'deactivated'}.${!on && jobs ? ` ${plural(jobs, 'report')} now ${jobs === 1 ? 'needs' : 'need'} a technician.` : ''}`, revert(undo, () => backTo(u.id)));
 }

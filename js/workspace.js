@@ -209,7 +209,7 @@ function pageReport(q) {
     };
     const similar = () => {
       const c = val('category'), l = val('location'), t = val('thing');
-      const hits = outdoors() ? (spot && t && !other() ? newest(db.reports.filter(r => r.status !== 'resolved' && r.pos && r.thing === t && metres(r.pos, spot) < 40)).slice(0, 3) : []) : c && l ? newest(db.reports.filter(r => r.status !== 'resolved' && r.category === c && r.location === l)).slice(0, 3) : [];
+      const hits = outdoors() ? (spot && t && !other() ? newest(board().filter(r => r.status !== 'resolved' && r.pos && r.thing === t && metres(r.pos, spot) < 40)).slice(0, 3) : []) : c && l ? newest(board().filter(r => r.status !== 'resolved' && r.category === c && r.location === l)).slice(0, 3) : [];
       const html = hits.length ? `<div class="notice wait"><div><strong>Already reported here?</strong><ul>${hits.map(r => `<li>${esc(r.title)}${r.spot ? ', ' + esc(r.spot) : ''} ${badge(r)}</li>`).join('')}</ul>If yours is a different fault, carry on.</div></div>` : '';
       if ($('#similar').innerHTML !== html) $('#similar').innerHTML = html;
     };
@@ -217,7 +217,7 @@ function pageReport(q) {
     const reset = () => { wipe(); $('#report').reset(); $('#place').value = 'inside'; ids.forEach(i => { $('#' + i).value = ''; setError(i); $('#' + i).dispatchEvent(new Event('input', { bubbles: true })); }); wipe(); spot = null; photo.clear(); similar(); showMap(); maps.say(''); $('#restored').hidden = true; $('#saved').textContent = ''; $('#title').focus(); };
     const showMap = () => { maps.set(mapState()); $('#spot-line').hidden = !spot; arrange(); };
     const setLocation = loc => { const l = $('#location'); l.value = loc; l.dispatchEvent(new Event('change', { bubbles: true })); l.dispatchEvent(new Event('input', { bubbles: true })); };
-    const mapState = () => ({ counts: tally(db.reports), selected: !outdoors() && LOCATIONS.includes(val('location')) ? val('location') : '',
+    const mapState = () => ({ counts: tally(board()), selected: !outdoors() && LOCATIONS.includes(val('location')) ? val('location') : '',
       exact: true, key: 'form', spot, photo: () => photo.value, onPick: loc => outdoors() ? pinAt({ ...PLACES[loc] }) : setLocation(loc),
       onSpot: (p, loc) => { if (outdoors()) return pinAt(p); spot = p; pinning = true; if (loc) setLocation(loc); else $('#location').dispatchEvent(new Event('input', { bubbles: true })); pinning = false; showMap(); } });
     const pinAt = p => { spot = p; showMap(); $('#report').dispatchEvent(new Event('input')); };
@@ -312,7 +312,7 @@ function pageDetail(id, base) {
     const mapState = { counts: { [r.location]: { pending: 0, progress: 0, resolved: 0, [r.status]: 1 } }, selected: r.location, report: r, reports: [r], exact: true, key: r.id };
     maps.mount(mapState);
     const on = (sel, fn) => $(sel)?.addEventListener('click', fn);
-    const finish = (message, undo) => { render(true); $('.page-head .badge')?.classList.add('stamped'); toast(message, undo && (() => { undo(); render(true); toast('Change undone.'); })); };
+    const finish = (message, undo) => { render(true); $('.page-head .badge')?.classList.add('stamped'); toast(message, undo && revert(undo)); };
     on('#assign', async () => {
       if (!technicians().length) { await dialog({ title: 'No active technicians', body: '<p>Add a technician on the <a href="#/app/staff">Staff accounts</a> page, then assign this report.</p>', cancel: 'Close' }); return; }
       const load = t => db.reports.filter(x => x.tech === t.id && x.status !== 'resolved').length;
@@ -386,7 +386,7 @@ function pageNotifications() {
 }
 function readAll() {
   const ids = myNotifications().filter(n => !n.read).map(n => n.id);
-  const mark = read => { loadDb(); db.notifications.forEach(n => { if (ids.includes(n.id)) n.read = read; }); saveDb(); softRender(); };
+  const mark = read => { markRead(ids, read); softRender(); };
   mark(true);
   toast('All notifications marked as read.', () => mark(false));
 }
@@ -403,21 +403,22 @@ function pageSettings() {
     ${row('p-pass', 'Change password', 'Use at least 8 characters.', '<button type="button" class="btn" id="pass" aria-labelledby="p-pass">Change</button>')}</ul>
     <p class="row"><a href="#/terms?for=${u.role}"><strong>Terms and conditions</strong></a>${u.terms > 1 ? `<span class="hint">You agreed on ${fmtDate(u.terms)}.</span>` : ''}</p>`,
   mount() {
-    $$('[data-switch]').forEach(b => b.onclick = () => {
-      const on = b.getAttribute('aria-checked') !== 'true', key = b.dataset.switch;
-      loadDb(); session.user.prefs[key] = on; saveDb(); setSwitch(b, on);
+    $$('[data-switch]').forEach(b => b.onclick = async () => {
+      const on = b.getAttribute('aria-checked') !== 'true';
+      setSwitch(b, on);
+      try { await act('prefs', { [b.dataset.switch]: on }); } catch (x) { setSwitch(b, !on); toast(failText(x)); }
     });
     $('#edit').onclick = async () => {
       const rules = { 'e-name': rule.required('Enter your full name.') };
       const r = await dialog({ title: 'Edit profile', confirm: 'Save changes', body: field({ id: 'e-name', label: 'Full name', value: u.name, required: true, max: 60, auto: 'name' }) + `<p class="hint">Your email, ${esc(u.email)}, was confirmed when you joined, so it cannot be changed here.${u.role === 'reporter' ? '' : ' An administrator can change it on the Staff accounts page.'}</p>`,
         onOpen: () => liveRules(rules),
-        onConfirm: async send => { if (!checkForm(rules)) return false; const name = $('#e-name').value.trim(); await send(() => { session.user.name = name; saveDb(); }); } });
+        onConfirm: async send => { if (!checkForm(rules)) return false; const name = $('#e-name').value.trim(); await send(() => act('profile', { name })); } });
       if (r === 'confirm') { render(true); toast('Profile updated.'); }
     };
     $('#pass').onclick = async () => {
-      const rules = { 'pw-old': (_, v) => !v ? 'Enter your current password.' : v === session.user.password ? '' : 'That is not your current password.', 'pw-new': rule.newPassword, 'pw-again': (_, v) => v && v === $('#pw-new').value ? '' : 'The new passwords do not match.' };
+      const rules = { 'pw-old': (_, v) => v ? '' : 'Enter your current password.', 'pw-new': rule.newPassword, 'pw-again': (_, v) => v && v === $('#pw-new').value ? '' : 'The new passwords do not match.' };
       const r = await dialog({ title: 'Change password', confirm: 'Update password', body: field({ id: 'pw-old', label: 'Current password', type: 'password', required: true, auto: 'current-password' }) + field({ id: 'pw-new', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters. Use one you do not use anywhere else.' }) + field({ id: 'pw-again', label: 'Confirm new password', type: 'password', required: true, auto: 'new-password' }),
-        onConfirm: async send => { if (!checkForm(rules)) return false; const v = $('#pw-new').value; await send(() => { session.user.password = v; saveDb(); }); } });
+        onConfirm: async send => { if (!checkForm(rules)) return false; const old = $('#pw-old').value, password = $('#pw-new').value; await send(() => act('password', { old, password })); } });
       if (r === 'confirm') toast('Password updated.');
     };
   } };

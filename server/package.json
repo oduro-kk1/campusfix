@@ -1,0 +1,10 @@
+{
+  "name": "campusfix-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Accounts, reports and email codes for CampusFix",
+  "main": "index.js",
+  "scripts": { "start": "node index.js", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "pg": "^8.13.0" }
+}
