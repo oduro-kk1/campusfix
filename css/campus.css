@@ -518,3 +518,23 @@ nav.bottom a + a::before { left: 0; top: 14px; bottom: 14px; width: 1px; backgro
   .has-fab .shell main { padding-bottom: 152px; }
   .has-fab #toasts { bottom: 140px; }
 }
+
+/* Icons beside menu and tab names, and Log out in red. The dark side menu gives it a light background so the red stays readable. */
+:is(.side nav, .sheet, .tabs, .pub-nav) :is(a, button) { justify-content: flex-start; gap: 11px; }
+:is(.side nav, .sheet, .tabs, .pub-nav, .bottom) .ico { width: 20px; height: 20px; }
+:is(.side nav, .sheet, .tabs) .num { margin-left: auto; }
+.pub-nav a { display: flex; align-items: center; gap: 7px; }
+.pub-nav .ico { width: 18px; height: 18px; }
+.pop [data-action=logout] { display: flex; align-items: center; gap: 10px; }
+[data-action=logout] { --out: #B3261E; }
+:is(.side nav, .sheet, .pop) [data-action=logout] { color: var(--out); font-weight: 700; }
+.side nav [data-action=logout] { background: #FFF3F1; }
+.side nav [data-action=logout]:hover { background: #FFE1DD; }
+@media (max-width: 1023px) {
+  .bottom a { position: relative; flex-direction: column; gap: 2px; font-size: 13px; padding: 7px 0 5px; }
+  .bottom .num { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; margin: 0; padding: 0 5px; border-radius: 9px; background: #B3261E; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+}
+:is(.pub-nav, .tabs) span { white-space: nowrap; }
+@media (max-width: 1199px) { .pub-nav a { padding: 10px 8px; } }
+@media (max-width: 767px) { .tabs a { gap: 7px; padding: 6px 9px; font-size: 15px; } .tabs .ico { width: 18px; height: 18px; } }
+@media (max-width: 349px) { .tabs .ico { display: none; } }

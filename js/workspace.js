@@ -10,14 +10,14 @@ const homeList = () => session.user.role === 'technician' ? 'tasks' : 'reports';
 
 function appLayout(path, content) {
   const u = session.user, n = unreadCount();
-  const item = ([p, t]) => `<a href="#/app/${p}" ${p === path ? 'aria-current="page"' : ''}>${t}${p === 'notifications' && n ? `<span class="num" aria-label="${n} unread">${n}</span>` : ''}${p === 'staff' && requests().length ? `<span class="num" aria-label="${plural(requests().length, 'request')} waiting">${requests().length}</span>` : ''}</a>`;
+  const item = ([p, t]) => `<a href="#/app/${p}" ${p === path ? 'aria-current="page"' : ''}>${icon(t === 'Home' ? 'home' : p)}<span>${t}</span>${p === 'notifications' && n ? `<span class="num" aria-label="${n} unread">${n}</span>` : ''}${p === 'staff' && requests().length ? `<span class="num" aria-label="${plural(requests().length, 'request')} waiting">${requests().length}</span>` : ''}</a>`;
   const nav = NAV[u.role].map(item).join('');
-  const low = `<a href="#/app/settings" ${path === 'settings' ? 'aria-current="page"' : ''}>Profile / Settings</a><button type="button" data-action="logout">Log out</button>`;
+  const low = `<a href="#/app/settings" ${path === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Profile / Settings</span></a><button type="button" data-action="logout">${icon('logout')}<span>Log out</span></button>`;
   return `<div class="shell"><aside class="side"><a class="brand" href="#/app/overview">CampusFix</a><p>${ROLES[u.role]} workspace</p>
       <nav aria-label="Main">${nav}</nav><nav class="low" aria-label="Account">${low}</nav></aside>
     <div class="body"><header class="top"><a class="brand compact" href="#/app/overview">CampusFix</a><span class="wide-only">Campus maintenance</span>
       <div class="top-acts wide-only"><div class="anchor"><button type="button" data-pop="pop-notes" aria-expanded="false">Notifications (${n})</button><div class="pop notes" id="pop-notes" hidden>${notesPop()}</div></div><span aria-hidden="true">|</span>
-      <div class="anchor"><button type="button" data-pop="pop-acct" aria-expanded="false">Account ${chevron}</button><div class="pop acct" id="pop-acct" hidden><p>${esc(u.name)}</p><a href="#/app/settings">Profile and settings</a><a href="#/app/help">Help</a><button type="button" data-action="logout" data-close>Log out</button></div></div></div>
+      <div class="anchor"><button type="button" data-pop="pop-acct" aria-expanded="false">Account ${chevron}</button><div class="pop acct" id="pop-acct" hidden><p>${esc(u.name)}</p><a href="#/app/settings">Profile and settings</a><a href="#/app/help">Help</a><button type="button" data-action="logout" data-close>${icon('logout')}<span>Log out</span></button></div></div></div>
       <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="sheet">Menu</button></header>
       <nav id="sheet" class="sheet" aria-label="Menu" hidden><h2>Navigation</h2>${nav}${u.role === 'admin' ? item(['help', 'Help']) : ''}${low}</nav>
       <main id="main">${content}</main></div>
@@ -101,7 +101,7 @@ function pageList(q, kind) {
         : empty(`No ${noun}s yet`, tech ? 'Work assigned to you will appear here.' : 'When you report a fault, you can follow it from here.', u.role === 'reporter' ? newButton : ''));
   };
   return { title, html: head(title, `Find and follow maintenance ${tech ? 'tasks' : 'reports'}.`, u.role === 'reporter' ? newButton : '') +
-    `<nav class="tabs" aria-label="Status">${tabs.map(([s, t]) => `<a href="${url({ status: s })}" ${get('status') === s ? 'aria-current="true"' : ''}>${t}<span class="num">${s ? count(all, s) : all.length}</span></a>`).join('<i aria-hidden="true"></i>')}</nav>
+    `<nav class="tabs" aria-label="Status">${tabs.map(([s, t]) => `<a href="${url({ status: s })}" ${get('status') === s ? 'aria-current="true"' : ''}>${icon(s || 'all')}<span>${t}</span><span class="num">${s ? count(all, s) : all.length}</span></a>`).join('<i aria-hidden="true"></i>')}</nav>
     <div class="tools"><label class="sr" for="search">Search ${tech ? 'tasks' : 'reports'}</label><input type="search" id="search" placeholder="Search ${tech ? 'tasks' : 'reports'}..." value="${esc(get('q'))}">
       <div class="anchor"><button type="button" class="btn" data-pop="pop-filter" aria-expanded="false">Filters ${chevron}</button>
       <form class="pop filter" id="pop-filter" hidden>${filterFields()}<div class="between"><a href="${url({ location: '', category: '', assigned: '', tech: '' })}">Clear</a><button class="btn primary">Apply filters</button></div></form></div>
