@@ -37,7 +37,7 @@ function postgres(pool) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const meta = META({ version: now.version, next: now.next });
+        const meta = META({ version: now.version, next: now.next, demo: now.demo });
         const ok = old ? await c.query("UPDATE docs SET data = $1 WHERE kind = 'meta' AND id = 'state' AND (data->>'version')::int = $2", [meta, old.version])
           : await c.query("INSERT INTO docs (kind, id, data) VALUES ('meta', 'state', $1) ON CONFLICT DO NOTHING", [meta]);
         if (!(ok.rowCount ?? ok.affectedRows)) { await c.query('ROLLBACK'); return false; }

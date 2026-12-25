@@ -3,7 +3,7 @@
 
    Settings (environment variables):
      DATABASE_URL       PostgreSQL address. Without it, data is kept in server/data.
-     DEMO_PASSWORD      Password for the example people when the data is first created.
+     DEMO_PASSWORD      Password for the example people. Change it and restart to change all of theirs and log them out.
      EMAILJS_SERVICE, EMAILJS_TEMPLATE, EMAILJS_PUBLIC_KEY, EMAILJS_PRIVATE_KEY   For emailing codes.
      SITE_ORIGINS       Other websites allowed to use this server, separated by commas.
      PORT               Set by the host. */
@@ -70,7 +70,7 @@ async function createServer({ store, settings = {}, send = mailer(settings) }) {
   if (!db) {
     const password = settings.DEMO_PASSWORD || (tell ? '' : secret().slice(0, 12));
     if (password.length < 10) throw new Error('Set DEMO_PASSWORD to at least 10 characters before the first start. It is the password of the example people, including an administrator.');
-    const first = { ...seed(hash(password)), sessions: [], version: 1 };
+    const first = { ...seed(hash(password)), sessions: [], version: 1, demo: hash(password) };
     db = await store.commit(null, first) ? first : await store.load();
     console.log(`Created the example data. Password for the example people: ${tell || password}`);
   }
@@ -90,6 +90,20 @@ async function createServer({ store, settings = {}, send = mailer(settings) }) {
     });
     line = next.catch(() => {});
     return next;
+  }
+
+  /* When DEMO_PASSWORD has changed since it was last used, give it to every example person and end their sessions.
+     It is compared with a scrambled copy, so a restart alone never undoes a password someone changed in Settings. */
+  const wanted = settings.DEMO_PASSWORD;
+  if (wanted && wanted.length < 10) console.error('DEMO_PASSWORD is shorter than 10 characters, so the example people keep their old password.');
+  else if (wanted && !(db.demo && verify(wanted, db.demo))) {
+    const examples = new Set(seed('').users.map(u => u.id));
+    await change(d => {
+      d.users.filter(u => examples.has(u.id)).forEach(u => { u.password = hash(wanted); });
+      d.sessions = d.sessions.filter(s => !examples.has(s.user));
+      d.demo = hash(wanted);
+    });
+    console.log('The example people now use the new DEMO_PASSWORD.');
   }
   const userOf = token => { const s = token && db.sessions.find(s => s.id === digest(token)); return s && Date.now() - s.at < SESSION_DAYS * 24 * HOUR ? s.user : null; };
   const state = me => { const view = viewFor(db, me), body = JSON.stringify(view); return { ...view, me, version: db.version, tag: digest(body).slice(0, 16) }; };

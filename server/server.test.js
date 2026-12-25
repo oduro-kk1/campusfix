@@ -7,8 +7,8 @@ const PASSWORD = 'tests-only-pass';
 const JPG = { name: 'a.jpg', size: '1 KB', data: 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64') };
 async function start(t, given) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'campusfix-')), store = given || storage.file(dir), mail = [];
-  const mode = { fail: false };
-  const boot = async () => { const s = await createServer({ store, settings: { DEMO_PASSWORD: PASSWORD }, send: async m => { if (/@example\./.test(m.to)) return undefined; mail.push(m); return !mode.fail; } }); await new Promise(r => s.listen(0, r)); return s; };
+  const mode = { fail: false, password: PASSWORD };
+  const boot = async () => { const s = await createServer({ store, settings: { DEMO_PASSWORD: mode.password }, send: async m => { if (/@example\./.test(m.to)) return undefined; mail.push(m); return !mode.fail; } }); await new Promise(r => s.listen(0, r)); return s; };
   let server = await boot();
   t.after(() => { server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); });
   const url = () => `http://localhost:${server.address().port}`;
@@ -168,6 +168,20 @@ test('deadlines follow urgency, can be extended, and warn people once', async t 
   await boss.do('setActive', { id: 'kwame', on: false }); assert.equal(get(boss, calm).due, undefined);
   const before = boss.state.notifications.length; await boss.do('nudge', {}); await boss.do('nudge', {});
   assert.equal(boss.state.notifications.length, before);
+});
+
+test('a changed DEMO_PASSWORD reaches every example person, and nobody else', async t => {
+  const s = await start(t), NEW = 'another-tests-pass', people = ['ama@example.edu', 'kofi@example.edu', 'akosua@example.edu', 'admin@example.edu', 'kwame.boateng', 'efua.owusu', 'kojo.mensah'];
+  const yaa = s.phone(), boss = s.phone(), code = () => s.mail.at(-1).code;
+  const { waiting } = await yaa.do('register', { role: 'reporter', name: 'Yaa Test', email: 'yaa.t@st.knust.edu.gh', password: 'first-pass', agree: true });
+  await yaa.do('confirm', { id: waiting.id, code: code() }); await boss.login('admin@example.edu');
+  s.mode.password = NEW; await s.restart();
+  await boss.sync(); assert.ok(!boss.state.me, 'old session ended');
+  await yaa.sync(); assert.ok(yaa.state.me, 'a student stays logged in'); await s.phone().login('yaa.t@st.knust.edu.gh', 'first-pass');
+  for (const who of people) { await s.phone().login(who, NEW); await assert.rejects(s.phone().login(who), /Incorrect/); }
+  const ama = s.phone(); await ama.login('ama@example.edu', NEW); await ama.do('password', { old: NEW, password: 'chosen-by-ama' });
+  await s.restart(); await s.phone().login('ama@example.edu', 'chosen-by-ama');
+  s.mode.password = 'short'; await s.restart(); await s.phone().login('kofi@example.edu', NEW);
 });
 
 test('guessing is slowed down and odd requests are refused', async t => {
