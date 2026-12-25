@@ -499,3 +499,22 @@ nav.bottom a + a::before { left: 0; top: 14px; bottom: 14px; width: 1px; backgro
 
 /* While a sleeping server wakes */
 .waking { min-height: 70vh; display: grid; place-content: center; text-align: center; padding: 20px; }
+
+/* Floating Report an issue button. Text stays for screen readers when it shrinks to the icon. */
+.fab { position: fixed; z-index: 14; right: 24px; bottom: 24px; display: flex; align-items: center; height: 56px; padding: 0 16px; overflow: hidden; border-radius: 28px; background: var(--amber); color: #20281F; font-size: 17px; font-weight: 900; text-decoration: none; white-space: nowrap; box-shadow: 0 3px 0 #A96A10, 0 8px 20px #0003; transition: transform .16s, box-shadow .16s, opacity .16s, visibility .16s; }
+.fab[hidden] { display: none; }
+.fab svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.fab span:not(.wave) { max-width: 150px; margin-left: 8px; overflow: hidden; transition: max-width .2s, margin .2s; }
+.fab:active { transform: translateY(3px); box-shadow: 0 0 0 #A96A10, 0 3px 8px #0003; }
+.fab:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) { .fab:hover:not(:active) { transform: translateY(-3px); box-shadow: 0 6px 0 #A96A10, 0 14px 26px #0004; background: #EDA83F; } }
+.fab.away:not(:focus-visible), body:is(.menu-open, .map-full) .fab, body:has(:is(input:not([type=checkbox], [type=radio], [type=file]), textarea, select):focus) .fab { opacity: 0; visibility: hidden; transform: translateY(12px); }
+.has-fab .pub-foot { padding-bottom: 96px; }
+.has-fab .shell main { padding-bottom: 112px; }
+@media (max-width: 1023px) {
+  .fab { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  body:has(nav.bottom) .fab { bottom: 72px; }
+  .fab.small span:not(.wave) { max-width: 0; margin-left: 0; }
+  .has-fab .shell main { padding-bottom: 152px; }
+  .has-fab #toasts { bottom: 140px; }
+}

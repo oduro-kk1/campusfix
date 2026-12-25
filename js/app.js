@@ -10,6 +10,36 @@ const APP = {
 let keepFocus = null, started = false, lastPath = null, listUrl = {};
 const lastList = base => listUrl[session.user.id + base] || '#/app/' + base;
 
+/* The floating Report an issue button: for reporters and visitors, except on forms where it would only distract.
+   It steps aside while the page's own report button is on screen, or when it would cover a map control. */
+const NO_FAB = ['login', 'signup', 'confirm', 'forgot-password', 'reset-password', 'present', 'contact', 'app/report'];
+let fabY = 0;
+function drawFab(path, quiet) {
+  const show = !NO_FAB.includes(path) && (!session.user || session.user.role === 'reporter');
+  $('#fab').hidden = !show;
+  document.body.classList.toggle('has-fab', show);
+  if (show) $('#fab').href = reportHref();
+  if (!quiet) { fabY = scrollY; $('#fab').classList.remove('small'); }
+  placeFab();
+}
+function placeFab() {
+  const fab = $('#fab');
+  if (fab.hidden) return;
+  const y = scrollY, moved = y - fabY;
+  if (y < 40 || moved < -8) fab.classList.remove('small');
+  else if (moved > 8) fab.classList.add('small');
+  if (Math.abs(moved) > 8) fabY = y;
+  /* offset sizes ignore the slide that hides it, so it does not flicker */
+  const right = fab.offsetLeft + fab.offsetWidth, top = fab.offsetTop, bottom = top + fab.offsetHeight;
+  const hits = b => { const r = b.getBoundingClientRect(); return r.width && r.bottom > top - 6 && r.top < bottom + 6 && r.right > fab.offsetLeft - 6 && r.left < right + 6; };
+  const own = $$('main a.btn.primary').some(a => a.hash === fab.hash && (r => r.width && r.bottom > 60 && r.top < innerHeight - 60)(a.getBoundingClientRect()));
+  fab.classList.toggle('away', own || $$('.stage button:not(.shot), .stage [role=group] button').some(hits));
+}
+let fabWait = 0;
+const fabSoon = () => { fabWait ||= requestAnimationFrame(() => { fabWait = 0; placeFab(); }); };
+addEventListener('scroll', fabSoon, { passive: true });
+addEventListener('resize', fabSoon);
+
 /* quiet: redraw in place without moving focus or scroll. */
 function render(quiet) {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
@@ -45,6 +75,7 @@ function render(quiet) {
   else if (keepFocus) { scrollTo(0, y); $(keepFocus)?.focus(); }
   else { scrollTo(0, 0); if (started) $('h1')?.focus({ preventScroll: true }); }
   keepFocus = null; started = true;
+  drawFab(path, quiet);
 }
 /* Update counts around a page that holds unsaved typing. */
 function refreshChrome() {
@@ -58,8 +89,8 @@ const editing = () => $('dialog[open]') || $('#report, #contact, .auth') || docu
 const softRender = () => editing() ? refreshChrome() : render(true);
 
 function drawBanner() {
-  const simulated = sessionStorage.getItem('campusfix.offline') === '1'; // switched on from the presenter page
-  $('#banner').innerHTML = net.down && !net.lost ? '<p>CampusFix cannot reach its server. Trying again…</p>' : net.lost ? `<p>You are offline. You can keep typing, but changes will not be sent.</p>${simulated ? '<button type="button" class="link" data-action="reconnect">Reconnect</button>' : ''}` : '';
+  const simulated = sessionStorage.getItem('campusfix.offline') === '1'; // switched on in Settings
+  $('#banner').innerHTML = net.down && !net.lost ? '<p>CampusFix cannot reach its server. Trying again…</p>' : net.lost ? `<p>${simulated ? 'Simulated lost connection.' : 'You are offline.'} You can keep typing, but changes will not be sent.</p>${simulated ? '<button type="button" class="link" data-action="reconnect">Reconnect</button>' : ''}` : here.demo ? '<p>Demo location is on. CampusFix is acting as if you are at Prempeh II Library.</p>' : '';
 }
 function toggleMenu(open) {
   const b = $('.menu-btn'), s = $('#sheet');

@@ -156,7 +156,7 @@ function pageReport(q) {
       const why = await busy($('#check-here'), 'Checking…', checkHere);
       if (!$('#check-here')) return;
       if (!why) return render();
-      $('#fence-err').innerHTML = `${esc(why)} You cannot send a report from here.`;
+      $('#fence-err').innerHTML = `${esc(why)} You cannot send a report from here. <span class="hint">Showing this away from campus? Turn on the demo location in <a href="#/app/settings">Settings</a>.</span>`;
       $('#check-here').textContent = 'Check again';
     };
     $('#check-here').onclick = check;
@@ -401,9 +401,11 @@ function pageSettings() {
     `<section class="card tint between"><div><h2>${esc(u.name)}</h2><p class="sub">${esc(u.email)}${u.username ? ' / ' + esc(u.username) : ''} / ${ROLES[u.role]}</p></div><button type="button" class="btn" id="edit">Edit profile</button></section>
     <h2>Account preferences</h2><ul class="prefs">${row('p-keys', 'Keyboard shortcuts', 'Press ? on any page to see the list.', sw('shortcuts', u.prefs.shortcuts, 'p-keys'))}
     ${row('p-pass', 'Change password', 'Use at least 8 characters.', '<button type="button" class="btn" id="pass" aria-labelledby="p-pass">Change</button>')}</ul>
-    <p class="row"><a href="#/terms?for=${u.role}"><strong>Terms and conditions</strong></a>${u.terms > 1 ? `<span class="hint">You agreed on ${fmtDate(u.terms)}.</span>` : ''}</p>`,
+    <p class="row"><a href="#/terms?for=${u.role}"><strong>Terms and conditions</strong></a>${u.terms > 1 ? `<span class="hint">You agreed on ${fmtDate(u.terms)}.</span>` : ''}</p>
+    ${demoTools()}`,
   mount() {
-    $$('[data-switch]').forEach(b => b.onclick = async () => {
+    mountDemoTools();
+    $$('[data-switch=shortcuts]').forEach(b => b.onclick = async () => {
       const on = b.getAttribute('aria-checked') !== 'true';
       setSwitch(b, on);
       try { await act('prefs', { [b.dataset.switch]: on }); } catch (x) { setSwitch(b, !on); toast(failText(x)); }

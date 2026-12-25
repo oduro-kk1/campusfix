@@ -94,11 +94,11 @@ function pageLogin(q) {
     ${field({ id: 'password', label: 'Password', type: 'password', required: true, auto: 'current-password' })}
     <p class="forgot"><a href="#/forgot-password"><strong>Forgot password?</strong></a></p>
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Log in</button></form>
-    <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`);
+    <p>New to CampusFix? <a href="#/signup">Sign up</a></p>`, demoLogins());
   page.mount = () => {
     liveRules(rules);
-    const as = SAMPLE_LOGINS[q.get('as')]; // from the presenter page
-    if (as) { $('#email').value = as; if (!API) $('#password').value = 'campus123'; }
+    fillDemo(q.get('as')); // from the presenter page
+    $$('[data-demo]').forEach(b => b.onclick = () => { fillDemo(b.dataset.demo); API ? $('#password').focus() : $('#login').requestSubmit(); });
     $('#login').addEventListener('submit', async e => {
       e.preventDefault();
       $('#form-err').textContent = '';
@@ -129,7 +129,7 @@ const HEURISTICS = [
   ['Help and documentation', 'Short answers in Help, hints under the fields that need them, and a shortcut list on the ? key.'],
 ];
 const HCI = [
-  ['Fitts’s law', 'Buttons and links in menus are at least 44 pixels tall, and a whole report row can be clicked.'],
+  ['Fitts’s law', 'Buttons and links in menus are at least 44 pixels tall, the floating Report an issue button stays within thumb reach, and a whole report row can be clicked.'],
   ['Hick’s law', 'Each role sees at most six main menu items, and each screen has one main action.'],
   ['Gestalt grouping', 'Related details share a card; space and dividers separate the rest.'],
   ['Feedback and mapping', 'Every action gives a visible response, and the tracker runs left to right in the order work happens.'],

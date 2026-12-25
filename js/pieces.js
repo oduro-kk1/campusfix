@@ -22,7 +22,7 @@ const mapSlot = (caption, cls = '') => `<div class="campus ${cls}" data-map>
 
 /* ---------- Touch and motion ---------- */
 addEventListener('pointerdown', e => {
-  const t = e.target.closest?.('.btn, .tile, .tabs a, .cards label, .item, .story button, .bars a, .choose');
+  const t = e.target.closest?.('.btn, .fab, .tile, .tabs a, .cards label, .item, .story button, .bars a, .choose');
   if (!t || t.disabled) return;
   const r = t.getBoundingClientRect(), w = document.createElement('span');
   w.className = 'wave'; w.style.left = e.clientX - r.left + 'px'; w.style.top = e.clientY - r.top + 'px';
