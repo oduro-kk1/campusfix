@@ -1,11 +1,11 @@
 /* Sends confirmation codes by real email through EmailJS, which needs no server of our own.
-   To switch it on, fill in the three values from the EmailJS dashboard. They are meant to be public;
-   never put the EmailJS private key or an email password here. While they are empty the code is shown on the page.
+   The three values below come from the EmailJS dashboard. They are meant to be public;
+   never put the EmailJS private key or an email password here. If they are emptied the code is shown on the page.
    Only codes are emailed, and the wording lives in the EmailJS template, so nobody can use the key to send
    text of their own. The template uses {{to_email}}, {{to_name}}, {{code}}, {{username}} and {{valid}}. */
 'use strict';
 
-const MAILER = { service: '', template: '', key: '' };
+const MAILER = { service: 'service_jvpg7ku', template: 'template_lformhu', key: 'KYBIAh4IJhWSvf2vm' };
 
 const mailer = {
   get on() { return !!(MAILER.service && MAILER.template && MAILER.key); },

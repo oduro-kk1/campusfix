@@ -6,7 +6,7 @@ Open `index.html` in a browser, or use the GitHub Pages link. There is nothing t
 
 - Reporters pin a fault on the map and add a photo, indoors or outdoors (street lights, benches, walkways).
 - Administrators assign technicians, with help from a rule-based assistant.
-- Administrators also create, edit and deactivate staff accounts. Students sign up with an @st.knust.edu.gh email and confirm it with a code; technicians send a request that an administrator approves. There is no mail server, so codes are shown on the page.
+- Administrators also create, edit and deactivate staff accounts. Students sign up with an @st.knust.edu.gh email and confirm it with a code; technicians send a request that an administrator approves. Codes are emailed through EmailJS (js/mailer.js).
 - Technicians get directions, start the work and mark it resolved with a photo of the repair.
 - Everyone agrees to terms and conditions for their role.
 

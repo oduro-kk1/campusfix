@@ -123,14 +123,14 @@ function pageSignup() {
 /* ---------- Confirm ---------- */
 let prefill = '';
 function startConfirm(id, code = '') { prefill = code; sessionStorage.setItem('campusfix.confirm', id); location.hash === '#/confirm' ? render() : location.hash = '#/confirm'; }
-const mailCard = (m, act) => mailer.live(m) ? `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>${ago(m.at)}</span></header><p>Your code goes to <strong>${esc(m.to)}</strong>.</p><p class="mail-state" role="status">${MAIL_STATE[m.state] || ''}</p></article>` : `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>To ${esc(m.to)} / ${ago(m.at)}</span></header><p>${esc(m.text)}</p>
+const mailCard = (m, act) => m.state ? `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>${ago(m.at)}</span></header><p>Your code goes to <strong>${esc(m.to)}</strong>.</p><p class="mail-state" role="status">${MAIL_STATE[m.state] || ''}</p></article>` : `<article class="mail-card"><header><strong>${esc(m.subject)}</strong><span>To ${esc(m.to)} / ${ago(m.at)}</span></header><p>${esc(m.text)}</p>
   ${m.username ? `<p>Username: <strong>${esc(m.username)}</strong></p>` : ''}${m.code ? `<p class="code"><span class="sr">Code </span>${m.code}</p>` : ''}${act || ''}</article>`;
 function pageConfirm() {
   const id = sessionStorage.getItem('campusfix.confirm'), p = pendingById(id);
   if (!p) return authPage('Nothing to confirm', 'This account may already be confirmed.', '<div class="row"><a class="btn primary" href="#/login">Log in</a><a class="btn" href="#/signup">Sign up</a></div>');
   const latest = () => db.mail.filter(m => m.person === id).at(-1);
   const rules = { code: v => /^\d{6}$/.test(v.replace(/\s/g, '')) ? '' : 'Enter the 6-digit code.', ...(!p.terms && { agree: mustAgree }) };
-  const page = authPage('Confirm your email', latest() && mailer.live(latest()) ? `Enter the 6-digit code we emailed to ${esc(p.email)}.` : 'Enter the 6-digit code from your message.', `<form novalidate id="confirm">
+  const page = authPage('Confirm your email', latest()?.state ? `Enter the 6-digit code we emailed to ${esc(p.email)}.` : 'Enter the 6-digit code from your message.', `<form novalidate id="confirm">
     ${field({ id: 'code', label: 'Code', value: prefill, required: true, auto: 'one-time-code' })}
     ${p.terms ? '' : agreeBox(p.role)}
     <p class="error" id="form-err" role="alert"></p><button class="btn primary wide">Confirm and log in</button></form>
@@ -157,7 +157,7 @@ function pageConfirm() {
 /* ---------- Messages: everything the site would email, opened from the presenter page ---------- */
 function pageInbox() {
   const list = [...db.mail].reverse();
-  const usable = m => m.code && !mailer.live(m) && pendingById(m.person)?.code === m.code && !session.user;
+  const usable = m => m.code && !m.state && pendingById(m.person)?.code === m.code && !session.user;
   return { title: 'Messages', html: `<div class="inbox">${head('Messages', 'Confirmations and account updates from CampusFix.')}
     ${list.length ? list.map(m => mailCard(m, usable(m) ? `<button type="button" class="btn primary" data-confirm="${m.person}">Confirm and log in</button>` : '')).join('') : empty('No messages yet', 'Sign up, or approve a technician, and the message will appear here.', '<a class="btn" href="#/signup">Sign up</a>')}</div>`,
   mount() { $$('[data-confirm]').forEach(b => b.onclick = () => startConfirm(b.dataset.confirm, pendingById(b.dataset.confirm)?.code)); } };
