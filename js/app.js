@@ -76,12 +76,14 @@ function render(quiet) {
   else { scrollTo(0, 0); if (started) $('h1')?.focus({ preventScroll: true }); }
   keepFocus = null; started = true;
   drawFab(path, quiet);
+  drawPoints();
   if (!quiet) nudge();
 }
 /* Update counts around a page that holds unsaved typing. */
 function refreshChrome() {
   if (!session.user || !$('.shell')) return;
   const n = unreadCount();
+  drawPoints(true);
   $('[data-pop="pop-notes"]').textContent = `Notifications (${n})`;
   $('#pop-notes').innerHTML = notesPop();
   $$('a[href="#/app/notifications"] .num').forEach(s => { s.textContent = n; s.hidden = !n; });
@@ -140,7 +142,7 @@ function refreshed(known, first) {
   if (!session.user) { if (location.hash.startsWith('#/app')) render(); else if (first || !editing()) render(true); return; }
   const fresh = !first && myNotifications().find(n => !known.has(n.id) && !n.read);
   first ? render() : softRender();
-  if (fresh) toast(fresh.text);
+  if (fresh && !$('.cheer')) toast(fresh.text); // a cheer already says the fault is fixed
 }
 const noteIds = () => new Set(db.notifications.map(n => n.id));
 addEventListener('storage', e => {

@@ -1,19 +1,7 @@
-/* Points for students whose reports get fixed, and the button that unlocks when a fault has had no attention for two weeks.
-   The rules (POINTS, pressAt, isPressed, pointsOf) are in js/core.js. */
+/* The button that unlocks when a fault has had no attention for two weeks. The rules (pressAt, isPressed) are in js/core.js. */
 'use strict';
 
-const LEVELS = [[0, 'Newcomer'], [10, 'Campus helper'], [50, 'Campus champion'], [100, 'Campus hero']];
-const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6 6.600.900-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.900z"/></svg>';
 const canPress = r => r.status !== 'resolved' && Date.now() >= pressAt(r);
-
-/* Overview, for reporters only. Nobody else sees somebody's points, so there is no ranking. */
-function pointsCard() {
-  const n = pointsOf(db, session.user.id), at = LEVELS.findLastIndex(l => n >= l[0]), next = LEVELS[at + 1];
-  return `<section class="points" aria-labelledby="points">${STAR}<div><h2 id="points">${plural(n, 'point')}<span class="level">${LEVELS[at][1]}</span></h2>
-    <p>${next ? `${next[0] - n} more to reach ${next[1]}.` : 'You have reached the highest level.'} You earn ${POINTS} each time a fault you reported is fixed.</p>
-    ${next ? `<div class="bar" aria-hidden="true"><i style="width:${100 * (n - LEVELS[at][0]) / (next[0] - LEVELS[at][0])}%"></i></div>` : ''}</div></section>`;
-}
-const earned = r => r.status === 'resolved' && session.user.id === r.reporter ? `<p class="earned">${STAR}<span>You earned <strong>${POINTS} points</strong> for this report.</span></p>` : '';
 
 /* The reports a reporter can push now, on their Overview. */
 function waitingStrip() {

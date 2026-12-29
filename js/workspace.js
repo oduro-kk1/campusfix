@@ -15,7 +15,7 @@ function appLayout(path, content) {
   const low = `<a href="#/app/settings" ${path === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Profile / Settings</span></a><button type="button" data-action="logout">${icon('logout')}<span>Log out</span></button>`;
   return `<div class="shell"><aside class="side"><a class="brand" href="#/app/overview">${LOGO}CampusFix</a><p>${ROLES[u.role]} workspace</p>
       <nav aria-label="Main">${nav}</nav><nav class="low" aria-label="Account">${low}</nav></aside>
-    <div class="body"><header class="top"><a class="brand compact" href="#/app/overview">${LOGO}CampusFix</a><span class="wide-only">Campus maintenance</span>
+    <div class="body"><header class="top"><a class="brand compact" href="#/app/overview">${LOGO}CampusFix</a><span class="wide-only">Campus maintenance</span>${pointsChip()}
       <div class="top-acts wide-only"><div class="anchor"><button type="button" data-pop="pop-notes" aria-expanded="false">Notifications (${n})</button><div class="pop notes" id="pop-notes" hidden>${notesPop()}</div></div><span aria-hidden="true">|</span>
       <div class="anchor"><button type="button" data-pop="pop-acct" aria-expanded="false">Account ${chevron}</button><div class="pop acct" id="pop-acct" hidden><p>${esc(u.name)}</p><a href="#/app/settings">Profile and settings</a><a href="#/app/help">Help</a><button type="button" data-action="logout" data-close>${icon('logout')}<span>Log out</span></button></div></div></div>
       <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="sheet">Menu</button></header>
@@ -69,7 +69,7 @@ function pageOverview() {
   } else {
     if (u.role === 'admin') html += briefing() + dueStrip();
     else html += waitingStrip();
-    html += tiles([[u.role === 'admin' ? 'All reports' : 'My reports', rs.length, `#/app/${base}`], ['Pending', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Resolved', count(rs, 'resolved'), link('resolved')]]) + (u.role === 'reporter' ? pointsCard() : '');
+    html += tiles([[u.role === 'admin' ? 'All reports' : 'My reports', rs.length, `#/app/${base}`], ['Pending', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Resolved', count(rs, 'resolved'), link('resolved')]]);
     html += withMap(rs.length ? `<div class="between"><h2>Recent reports</h2><a href="#/app/${base}"><strong>View all reports ${arrow}</strong></a></div>` + table(newest(rs).slice(0, 5), base)
       : empty('No reports yet', 'When you report a fault, you can follow it from here.', newButton), 'Tap a building to see its reports');
   }
