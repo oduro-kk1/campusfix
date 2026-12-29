@@ -46,7 +46,7 @@ function pageHow() {
 }
 function pageAbout() {
   return { title: 'About', html: head('About CampusFix', 'Campus maintenance reporting and management system.') +
-    `<p class="lead dark">CampusFix is a campus maintenance reporting and management system. Students and staff submit faults; maintenance personnel carry out repairs; administrators coordinate assignments and monitor progress.</p>
+    `<p class="lead dark">CampusFix is a campus maintenance reporting and management system. Students submit faults; maintenance personnel carry out repairs; administrators coordinate assignments and monitor progress.</p>
     <a class="btn" href="#/how-it-works">How it works</a>` };
 }
 const pageHelp = () => ({ title: 'Help', html: head('Help / FAQ', 'Find answers to common questions.') + faqHtml() +
@@ -79,7 +79,7 @@ function submit(selector, rules, label, work, after) {
   });
 }
 const authPage = (title, sub, form, extra = '') => ({ title, html: `<div class="auth"><section class="panel brand-panel"><p class="big">${LOGO}CampusFix</p>
-  <p class="lead">A simple way for students and staff to report campus maintenance issues.</p>${extra}</section>
+  <p class="lead">A simple way for students to report campus maintenance issues.</p>${extra}</section>
   <section class="auth-form">${head(title, sub)}${form}</section></div>` });
 async function goAfterLogin(id, next, loc) {
   session.set(id);
