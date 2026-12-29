@@ -76,6 +76,7 @@ function seed(password) {
     [262, 'Air conditioner fault', E, 'University Administration Building', 'room 9', 'pending', 'akosua', 'efua', 23, 'The unit blows warm air and makes a loud noise.'],
     [261, 'Shower will not shut off', P, 'Hale and Hearty Sports Facility', 'changing room', 'resolved', 'kofi', 'kwame', 25, 'The end shower runs even when turned off.'],
     [260, 'Cupboard door hanging off', F, 'Aboagye Menyeh Complex', 'lab 2', 'progress', 'akosua', 'kojo', 27, 'The top hinge has come away from the frame.'],
+    [258, 'Broken shower head', P, 'Unity Hall', 'first floor', 'pending', 'ama', 'kwame', 30, 'The shower head in the second cubicle has cracked, so water sprays sideways onto the floor.'], // left alone long enough to show the pressure button
   ];
   rows.push(
     [282, 'Street light is off', E, OUTDOORS, 'left side of the road', 'pending', 'kofi', null, 3, 'The lamp has not come on for three nights, so this part of the road is very dark.', { thing: 'Street light', near: 'Obesse-Jecty Block', pos: { lat: 6.67509, lng: -1.56925 } }],
@@ -88,7 +89,7 @@ function seed(password) {
     if (status === 'resolved') activity.push({ type: 'Resolved', text: 'Repair completed', at: t + 30 * HOUR });
     const r = { id: 'CF-0' + n, title, category, location, spot, description, status, reporter, tech, at: t, activity, photo: null, ...more };
     if (tech) {
-      const days = { 284: 1, 279: 2, 278: 2, 277: 3, 276: 1, 273: 0, 272: 4, 271: -2, 268: 1, 267: -1, 265: 2, 264: 5, 262: 2, 260: 6, 259: 4 }[n], last = activity.at(-1);
+      const days = { 284: 1, 279: 2, 278: 2, 277: 3, 276: 1, 273: 0, 272: 4, 271: -2, 268: 1, 267: -1, 265: 2, 264: 5, 262: 2, 260: 6, 259: 4, 258: -26 }[n], last = activity.at(-1);
       Object.assign(r, { urgency: suggestUrgency(r), due: status === 'resolved' ? dueIn(n === 270 ? 0 : 3, t) : dueIn(days, now) });
       if (status === 'resolved') last.due = r.due;
       if (r.due - now < WARN_HOURS * HOUR) r.told = r.due < now ? 'late' : 'soon';

@@ -205,6 +205,20 @@ test('a reporter can press for action after two weeks, once, and earns points fo
   await boss.do('status', { id: ID, status: 'pending' }); await akosua.sync(); assert.equal(pointsOf(akosua.state, 'akosua'), before, 'reopening takes them back');
 });
 
+test('older data gains Ama’s waiting report once, and nothing else changes', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'campusfix-')), store = storage.file(dir), s = await start(t, store), ID = 'CF-0258';
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const old = await store.load(); old.reports = old.reports.filter(r => r.id !== ID); await store.commit(null, old);
+  await s.restart();
+  const now = await store.load(); assert.equal(now.version, old.version + 1);
+  assert.deepEqual(now.reports.filter(r => r.id !== ID), old.reports); assert.deepEqual(now.users, old.users);
+  const ama = s.phone(), kwame = s.phone(), find = p => p.state.reports.find(r => r.id === ID);
+  await ama.login('ama@example.edu'); await kwame.login('kwame.boateng');
+  assert.ok(find(kwame)); await ama.do('press', { id: ID }); assert.ok(isPressed(find(ama)));
+  await s.restart(); await ama.sync(); assert.ok(find(ama).pressed, 'a restart leaves it alone');
+  assert.equal((await store.load()).reports.filter(r => r.id === ID).length, 1);
+});
+
 test('guessing is slowed down and odd requests are refused', async t => {
   const s = await start(t), p = s.phone(); let last;
   for (let i = 0; i < 11; i++) last = await p.raw('login', { email: 'admin@example.edu', password: 'guess' + i });

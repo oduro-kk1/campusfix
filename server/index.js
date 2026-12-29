@@ -105,6 +105,12 @@ async function createServer({ store, settings = {}, send = mailer(settings) }) {
     });
     console.log('The example people now use the new DEMO_PASSWORD.');
   }
+  /* Data made before this example existed gets it once. It gives Ama a report that has waited long enough to press. */
+  const older = seed('').reports.find(r => r.id === 'CF-0258');
+  if (db.users.some(u => u.id === older.reporter) && !db.reports.some(r => r.id === older.id)) {
+    await change(d => { if (!d.reports.some(r => r.id === older.id)) d.reports.push(older); });
+    console.log('Added the example report CF-0258.');
+  }
   const userOf = token => { const s = token && db.sessions.find(s => s.id === digest(token)); return s && Date.now() - s.at < SESSION_DAYS * 24 * HOUR ? s.user : null; };
   const state = me => { const view = viewFor(db, me), body = JSON.stringify(view); return { ...view, me, version: db.version, tag: digest(body).slice(0, 16) }; };
 
