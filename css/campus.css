@@ -623,24 +623,34 @@ dd .due { margin-left: 6px; } dd .hint { display: block; }
 
 /* Points: quiet in the top bar, lively when tapped */
 .star { width: 20px; height: 20px; flex: none; fill: #E39B2D; }
-.pts { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 8px 0 auto; padding: 0 10px; border: 0; border-radius: 99px; background: none; color: var(--ink); font-weight: 700; }
-.pts:hover { background: #FFF3DC; } .pts.none .star { fill: #9AA69A; }
+.medal { width: 100%; height: 100%; display: block; overflow: visible; }
+[data-lv="0"] { --lv: #4B9A56; --pale: #E6F4E7; } [data-lv="1"] { --lv: #3F8FC6; --pale: #E3F0F9; } [data-lv="2"] { --lv: #EE7B30; --pale: #FFEBDD; } [data-lv="3"] { --lv: #8457C8; --pale: #EFE7FB; }
+.pts { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 10px 0 auto; padding: 0 14px 0 4px; overflow: hidden; border: 2px solid var(--lv); border-radius: 99px; background: var(--pale); color: var(--ink); font-size: 17px; font-weight: 900; box-shadow: 0 3px 0 var(--lv); }
+.pts:active { transform: translateY(3px); box-shadow: 0 0 0 var(--lv); }
+.orb { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 5px; border-radius: 50%; background: radial-gradient(closest-side, #fff 84%, #0000 86%), conic-gradient(var(--lv) calc(var(--p) * 360deg), #0002 0); }
+.pts::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 26px; background: linear-gradient(100deg, #fff0, #fffc, #fff0); transform: translateX(-60px); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .pts::after { animation: glint 7s ease-in-out infinite; } .pts:hover .medal { animation: wiggle .5s ease-in-out; }
+  @keyframes glint { 0%, 82% { transform: translateX(-60px); } 100% { transform: translateX(160px); } }
+  @keyframes wiggle { 25% { transform: rotate(-14deg) scale(1.150); } 75% { transform: rotate(12deg) scale(1.150); } }
+}
 .earned { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 14px; padding: 0 16px 0 12px; border: 1px solid #E8CF9F; border-radius: 99px; background: #FFF8EA; color: var(--ink); }
 .earned:hover { background: #FFF0D2; }
 .spark { position: fixed; z-index: 60; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; }
-.toast.cheer { gap: 14px; background: #fff; color: var(--ink); border: 1px solid #E8CF9F; box-shadow: 0 8px 26px #0003; } .cheer .star { width: 34px; height: 34px; }
+.toast.cheer { gap: 14px; background: #fff; color: var(--ink); border: 1px solid #E8CF9F; box-shadow: 0 8px 26px #0003; } .cheer .medal { width: 46px; height: 46px; flex: none; }
 .cheer strong { display: block; } .toast.cheer button { color: var(--green); }
 .pts-top { display: flex; align-items: center; gap: 18px; } .pts-top p { margin: 0; } .pts-top .big { font-size: 18px; color: var(--ink); } .pts-top .big b { font-size: 34px; font-weight: 900; line-height: 1.100; }
-.ring { display: grid; place-items: center; width: 84px; height: 84px; flex: none; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(closest-side, #fff 80%, #0000 81%), conic-gradient(#E39B2D calc(var(--p) * 360deg), #EEE6D5 0); } .ring .star { width: 42px; height: 42px; }
+.ring { display: grid; place-items: center; width: 84px; height: 84px; flex: none; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(closest-side, #fff 80%, #0000 81%), conic-gradient(var(--lv) calc(var(--p) * 360deg), #E3E7E1 0); } .ring .medal { width: 50px; height: 50px; }
 .path { display: grid; grid-template-columns: repeat(4, 1fr); margin: 20px 0 0; }
 .path button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 4px 2px; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1.250; }
 .path button + button::before { content: ""; position: absolute; top: 26px; right: 50%; width: 100%; height: 4px; background: #E3E7E1; } .path .done + .done::before { background: #E39B2D; }
-.path i { position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: #E3E7E1; box-shadow: 0 4px 0 #CBD2C8; } .path .done i { background: #E39B2D; box-shadow: 0 4px 0 #B97815; } .path .done { color: var(--ink); }
-.path button:active i { transform: translateY(3px); box-shadow: 0 1px 0 #B97815; } .path [aria-pressed=true] span { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.path .star { width: 26px; height: 26px; fill: #fff; } .lock { width: 22px; height: 22px; fill: none; stroke: #5B645E; stroke-width: 2; stroke-linejoin: round; }
+.path i { position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: #fff; } .path .done { color: var(--ink); } .path button:not(.done) .medal { filter: grayscale(1); opacity: .45; } .path .now .medal { transform: scale(1.180); }
+.path button:active i { transform: translateY(3px); } .path [aria-pressed=true] span { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.lock { position: absolute; right: -4px; bottom: -2px; width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; fill: none; stroke: #5B645E; stroke-width: 2; stroke-linejoin: round; }
 .path-say { min-height: 48px; margin: 12px 0 0; text-align: center; }
 .dlg-body h3 { margin: 14px 0 4px; } .got { margin: 0 0 10px; padding: 0; list-style: none; } .got a { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; } .got a:hover span { text-decoration: underline; } .got b { color: #75551F; }
-@media (max-width: 1023px) { .pts { margin-right: 4px; color: #fff; } .pts:hover { background: #ffffff1a; } }
+@media (max-width: 1023px) { .pts { margin-right: 6px; } }
+@media (max-width: 374px) { .top { padding: 0 14px; } .top .brand { font-size: 18px; gap: 7px; } .pts { flex: none; gap: 5px; margin-right: 2px; padding-right: 9px; font-size: 16px; } .orb { width: 34px; height: 34px; } }
 /* The pressure button */
 .btn.press { background: #B3261E; border-color: #B3261E; color: #fff; } .btn.press:hover { background: #8F1D17; }
 
