@@ -73,6 +73,13 @@ body:has(.hero) .pub-main { max-width: none; padding: 0; }
 .how > .campus { background: var(--lawn); border-radius: 12px; padding: 16px; }
 .brand-panel { background: var(--lawn); overflow: hidden; }
 .brand-panel .big { font-weight: 900; }
+/* The name fills the green panel's width, and the line under it grows with it. */
+@media (min-width: 768px) {
+  .brand-panel { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; }
+  .brand-panel .big { margin: 0 0 .3em; font-size: clamp(36px, 14cqi, 76px); line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; }
+  .brand-panel .big .logo { margin-right: .28em; }
+  .brand-panel .lead { margin: 0; font-size: clamp(20px, 5.4cqi, 30px); line-height: 1.4; }
+}
 
 /* Lists beside the map */
 .with-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 28px; align-items: start; margin-top: 24px; }

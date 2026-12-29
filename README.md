@@ -24,7 +24,7 @@ Report, track and resolve maintenance faults on the KNUST campus. A course proje
 
 ## Change it
 
-After changing a file in `css` or `js`, raise every `?v=` number in `index.html` (find and replace `?v=4` with `?v=5`, and so on). Otherwise browsers can show the old version for up to 10 minutes.
+After changing a file in `css` or `js`, raise every `?v=` number in `index.html` (find and replace `?v=5` with `?v=6`, and so on). Otherwise browsers can show the old version for up to 10 minutes.
 
 ## Run it
 
