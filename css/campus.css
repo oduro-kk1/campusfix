@@ -620,3 +620,10 @@ dd .due { margin-left: 6px; } dd .hint { display: block; }
 /* Logo: sized from the text beside it. compact keeps its own display rule, so it is not set here. */
 .logo { height: 1.300em; width: auto; margin-right: .35em; vertical-align: -.28em; }
 .brand { white-space: nowrap; }
+
+/* Watermark: the logo's tools in faint grey, behind every page and still while it scrolls. Not printed. */
+@media screen {
+  body::before { content: ""; position: fixed; z-index: -1; inset: 64px 0 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 32 32'%3E%3Cg transform='translate(18 18) rotate(45)' fill='%23F1F3F1'%3E%3Ccircle cy='-10.5' r='5.8'/%3E%3Cpath d='M-2.3-8h4.6V11h-4.6z'/%3E%3Ccircle cy='11.5' r='4'/%3E%3Cpath fill='%23fff' d='M-2.3-17.5h4.6v7.2L0-8.8l-2.3-1.5z'/%3E%3Ccircle cy='11.5' r='1.5' fill='%23fff'/%3E%3C/g%3E%3Cg transform='translate(18 18) rotate(-45)' fill='%23F1F3F1' stroke='%23fff' stroke-width='1.6' paint-order='stroke'%3E%3Cpath d='M-2.7-15.5h5.4l-1 5V3h-3.4v-13.5z'/%3E%3Crect x='-3.7' y='2.5' width='7.4' height='13.5' rx='3'/%3E%3C/g%3E%3C/svg%3E") center / min(72%, 72vh, 560px) no-repeat; }
+}
+@media screen and (min-width: 1024px) { body:has(.shell)::before { left: 240px; } }
+@media (prefers-contrast: more) { body::before { display: none; } }
