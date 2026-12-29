@@ -8,7 +8,7 @@ function publicLayout(path, content) {
   const links = PUBLIC_NAV.map(([p, t]) => `<a href="#/${p}" ${p === path ? 'aria-current="page"' : ''}>${icon({ '': 'home', 'how-it-works': 'how' }[p] || p)}<span>${t}</span></a>`).join('');
   const account = u ? '<a class="btn primary" href="#/app/overview">Open workspace</a>'
     : '<a class="btn" href="#/login">Log in</a><a class="btn primary" href="#/signup">Sign up</a>';
-  return `<header class="pub-head"><a class="brand" href="#/">CampusFix</a>
+  return `<header class="pub-head"><a class="brand" href="#/">${LOGO}CampusFix</a>
       <nav class="pub-nav" aria-label="Main">${links}</nav><div class="pub-acts">${account}</div>
       <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="sheet">Menu</button></header>
     <nav id="sheet" class="sheet" aria-label="Menu" hidden><h2>Navigation</h2>${links}${u ? `<a href="#/app/overview">${icon('overview')}<span>Open workspace</span></a>` : `<a href="#/login">${icon('login')}<span>Log in</span></a><a href="#/signup">${icon('signup')}<span>Sign up</span></a>`}</nav>
@@ -78,7 +78,7 @@ function submit(selector, rules, label, work, after) {
     catch (x) { err.textContent = failText(x); }
   });
 }
-const authPage = (title, sub, form, extra = '') => ({ title, html: `<div class="auth"><section class="panel brand-panel"><p class="big">CampusFix</p>
+const authPage = (title, sub, form, extra = '') => ({ title, html: `<div class="auth"><section class="panel brand-panel"><p class="big">${LOGO}CampusFix</p>
   <p class="lead">A simple way for students and staff to report campus maintenance issues.</p>${extra}</section>
   <section class="auth-form">${head(title, sub)}${form}</section></div>` });
 async function goAfterLogin(id, next, loc) {

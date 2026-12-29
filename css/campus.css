@@ -616,3 +616,7 @@ dd .due { margin-left: 6px; } dd .hint { display: block; }
   .end .due { font-size: 13px; white-space: normal; text-align: right; max-width: 118px; }
 }
 .talk .a ul { margin: 8px 0; padding-left: 20px; } .talk .a li + li { margin-top: 6px; } .talk .a .btn { display: block; margin-top: 12px; }
+
+/* Logo: sized from the text beside it. compact keeps its own display rule, so it is not set here. */
+.logo { height: 1.300em; width: auto; margin-right: .35em; vertical-align: -.28em; }
+.brand { white-space: nowrap; }

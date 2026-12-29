@@ -1,6 +1,9 @@
 /* Shared interface pieces: formatting, fields, dialogs, toasts, popovers. */
 'use strict';
 
+/* The logo: a spanner and a screwdriver, crossed. The name beside it is the text, so this is hidden from screen readers. */
+const LOGO = '<svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#E39B2D"/><g transform="translate(18 18) rotate(45)" fill="#26372B"><circle cy="-10.5" r="5.8"/><path d="M-2.3-8h4.600V11h-4.600z"/><circle cy="11.5" r="4"/><path fill="#E39B2D" d="M-2.3-17.500h4.600v7.200L0-8.800l-2.3-1.500z"/><circle cy="11.5" r="1.5" fill="#E39B2D"/></g><g transform="translate(18 18) rotate(-45)" fill="#26372B" stroke="#E39B2D" stroke-width="1.6" paint-order="stroke"><path d="M-2.7-15.500h5.400l-1 5V3h-3.400v-13.500z"/><rect x="-3.7" y="2.5" width="7.4" height="13.5" rx="3"/></g></svg>';
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

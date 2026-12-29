@@ -13,9 +13,9 @@ function appLayout(path, content) {
   const item = ([p, t]) => `<a href="#/app/${p}" ${p === path ? 'aria-current="page"' : ''}>${icon(t === 'Home' ? 'home' : p)}<span>${t}</span>${p === 'notifications' && n ? `<span class="num" aria-label="${n} unread">${n}</span>` : ''}${p === 'staff' && requests().length ? `<span class="num" aria-label="${plural(requests().length, 'request')} waiting">${requests().length}</span>` : ''}</a>`;
   const nav = NAV[u.role].map(item).join('');
   const low = `<a href="#/app/settings" ${path === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Profile / Settings</span></a><button type="button" data-action="logout">${icon('logout')}<span>Log out</span></button>`;
-  return `<div class="shell"><aside class="side"><a class="brand" href="#/app/overview">CampusFix</a><p>${ROLES[u.role]} workspace</p>
+  return `<div class="shell"><aside class="side"><a class="brand" href="#/app/overview">${LOGO}CampusFix</a><p>${ROLES[u.role]} workspace</p>
       <nav aria-label="Main">${nav}</nav><nav class="low" aria-label="Account">${low}</nav></aside>
-    <div class="body"><header class="top"><a class="brand compact" href="#/app/overview">CampusFix</a><span class="wide-only">Campus maintenance</span>
+    <div class="body"><header class="top"><a class="brand compact" href="#/app/overview">${LOGO}CampusFix</a><span class="wide-only">Campus maintenance</span>
       <div class="top-acts wide-only"><div class="anchor"><button type="button" data-pop="pop-notes" aria-expanded="false">Notifications (${n})</button><div class="pop notes" id="pop-notes" hidden>${notesPop()}</div></div><span aria-hidden="true">|</span>
       <div class="anchor"><button type="button" data-pop="pop-acct" aria-expanded="false">Account ${chevron}</button><div class="pop acct" id="pop-acct" hidden><p>${esc(u.name)}</p><a href="#/app/settings">Profile and settings</a><a href="#/app/help">Help</a><button type="button" data-action="logout" data-close>${icon('logout')}<span>Log out</span></button></div></div></div>
       <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="sheet">Menu</button></header>
