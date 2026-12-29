@@ -13,7 +13,7 @@ const storage = require('./storage.js');
 
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
 /* The browser files have no exports, so run them together and take what is needed. */
-const { run, viewFor, seed, unreachable } = new Function(`${read('knust.js')}\n${read('core.js')}\nreturn { run, viewFor, seed, unreachable };`)();
+const rules = new Function(`${read('knust.js')}\n${read('core.js')}\nreturn { run, viewFor, seed, unreachable, isPressed, pointsOf };`)(), { run, viewFor, seed, unreachable } = rules;
 
 const HOUR = 3600e3, SESSION_DAYS = 7;
 const secret = () => crypto.randomBytes(24).toString('base64url');
@@ -196,7 +196,7 @@ async function createServer({ store, settings = {}, send = mailer(settings) }) {
   return server;
 }
 
-module.exports = { createServer, mailer };
+module.exports = { createServer, mailer, rules };
 if (require.main === module) (async () => {
   const settings = process.env;
   let store = storage.file;

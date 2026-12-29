@@ -6,6 +6,7 @@ Report, track and resolve maintenance faults on the KNUST campus. A course proje
 - Administrators assign technicians, with help from a rule-based assistant, and manage staff accounts.
 - Administrators print or save a maintenance summary for any period: finished, in progress and waiting. Reporters are never named in it.
 - Each assigned job has a deadline set by urgency. Technicians can ask for more time, and overdue jobs are flagged.
+- Reporters earn points when their faults are fixed. If a fault has no attention for two weeks, a button unlocks that lets them press for action.
 - Technicians get directions, start the work and mark it resolved with a photo of the repair.
 - Students sign up with an @st.knust.edu.gh email and confirm it with an emailed code. Technicians send a request that an administrator approves. A forgotten password is reset with an emailed code.
 - Everyone agrees to terms and conditions for their role.
@@ -20,6 +21,10 @@ Report, track and resolve maintenance faults on the KNUST campus. A course proje
 | Storage | `server/storage.js` | PostgreSQL, or a file when there is no database |
 
 `js/config.js` holds the server's address. While it is empty the website keeps everything in one browser and shares nothing between devices.
+
+## Change it
+
+After changing a file in `css` or `js`, raise every `?v=` number in `index.html` (find and replace `?v=1` with `?v=2`, and so on). Otherwise browsers can show the old version for up to 10 minutes.
 
 ## Run it
 

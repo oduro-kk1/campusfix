@@ -621,9 +621,17 @@ dd .due { margin-left: 6px; } dd .hint { display: block; }
 .logo { height: 1.300em; width: auto; margin-right: .35em; vertical-align: -.28em; }
 .brand { white-space: nowrap; }
 
+/* Points and the pressure button */
+.points { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; margin: 18px 0 0; padding: 16px 20px; border: 1px solid #E8CF9F; border-radius: 12px; background: #FFF8EA; }
+.points h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; } .points p { margin: 2px 0 0; }
+.star { width: 44px; height: 44px; fill: #E39B2D; } .level { padding: 2px 12px; border-radius: 99px; background: var(--forest); color: #fff; font-size: 14px; }
+.points .bar { height: 8px; margin-top: 10px; border-radius: 99px; background: #EBDDBF; overflow: hidden; } .points .bar i { display: block; height: 100%; border-radius: 99px; background: #E39B2D; }
+.earned { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: 10px; background: #FFF8EA; border: 1px solid #E8CF9F; } .earned .star { width: 26px; height: 26px; }
+.btn.press { background: #B3261E; border-color: #B3261E; color: #fff; } .btn.press:hover { background: #8F1D17; }
+
 /* Watermark: the logo's tools in faint grey, behind every page and still while it scrolls. Not printed. */
 @media screen {
-  body::before { content: ""; position: fixed; z-index: -1; inset: 64px 0 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 32 32'%3E%3Cg transform='translate(18 18) rotate(45)' fill='%23F1F3F1'%3E%3Ccircle cy='-10.5' r='5.8'/%3E%3Cpath d='M-2.3-8h4.6V11h-4.6z'/%3E%3Ccircle cy='11.5' r='4'/%3E%3Cpath fill='%23fff' d='M-2.3-17.5h4.6v7.2L0-8.8l-2.3-1.5z'/%3E%3Ccircle cy='11.5' r='1.5' fill='%23fff'/%3E%3C/g%3E%3Cg transform='translate(18 18) rotate(-45)' fill='%23F1F3F1' stroke='%23fff' stroke-width='1.6' paint-order='stroke'%3E%3Cpath d='M-2.7-15.5h5.4l-1 5V3h-3.4v-13.5z'/%3E%3Crect x='-3.7' y='2.5' width='7.4' height='13.5' rx='3'/%3E%3C/g%3E%3C/svg%3E") center / min(72%, 72vh, 560px) no-repeat; }
+  body::before { content: ""; position: fixed; z-index: -1; inset: 64px 0 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 32 32'%3E%3Cg transform='translate(18 18) rotate(45)' fill='%23E0E5E0'%3E%3Ccircle cy='-10.5' r='5.8'/%3E%3Cpath d='M-2.3-8h4.6V11h-4.6z'/%3E%3Ccircle cy='11.5' r='4'/%3E%3Cpath fill='%23fff' d='M-2.3-17.5h4.6v7.2L0-8.8l-2.3-1.5z'/%3E%3Ccircle cy='11.5' r='1.5' fill='%23fff'/%3E%3C/g%3E%3Cg transform='translate(18 18) rotate(-45)' fill='%23E0E5E0' stroke='%23fff' stroke-width='1.6' paint-order='stroke'%3E%3Cpath d='M-2.7-15.5h5.4l-1 5V3h-3.4v-13.5z'/%3E%3Crect x='-3.7' y='2.5' width='7.4' height='13.5' rx='3'/%3E%3C/g%3E%3C/svg%3E") center / min(72%, 72vh, 560px) no-repeat; }
 }
 @media screen and (min-width: 1024px) { body:has(.shell)::before { left: 240px; } }
 @media (prefers-contrast: more) { body::before { display: none; } }

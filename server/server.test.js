@@ -1,7 +1,8 @@
 /* Run with: npm test (inside the server folder). Starts a real server on a spare port and talks to it as several phones. */
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { createServer } = require('./index.js'), storage = require('./storage.js');
+const { createServer, rules } = require('./index.js'), storage = require('./storage.js');
+const { isPressed, pointsOf } = rules;
 
 const PASSWORD = 'tests-only-pass';
 const JPG = { name: 'a.jpg', size: '1 KB', data: 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64') };
@@ -182,6 +183,26 @@ test('a changed DEMO_PASSWORD reaches every example person, and nobody else', as
   const ama = s.phone(); await ama.login('ama@example.edu', NEW); await ama.do('password', { old: NEW, password: 'chosen-by-ama' });
   await s.restart(); await s.phone().login('ama@example.edu', 'chosen-by-ama');
   s.mode.password = 'short'; await s.restart(); await s.phone().login('kofi@example.edu', NEW);
+});
+
+test('a reporter can press for action after two weeks, once, and earns points for a fix', async t => {
+  const s = await start(t), akosua = s.phone(), kofi = s.phone(), efua = s.phone(), boss = s.phone(), ID = 'CF-0262'; // given to Efua 22 days ago, never started
+  await akosua.login('akosua@example.edu'); await kofi.login('kofi@example.edu'); await efua.login('efua.owusu'); await boss.login('admin@example.edu');
+  const mine = p => p.state.reports.find(r => r.id === ID);
+  await assert.rejects(kofi.do('press', { id: ID }), /your own/);
+  await assert.rejects(kofi.do('press', { id: 'CF-0278' }), /You can apply pressure from/);
+  assert.equal((await efua.raw('press', { id: ID })).status, 403);
+  const { undo } = await akosua.do('press', { id: ID });
+  assert.ok((await efua.sync()).notifications.some(n => /still waiting/.test(n.title)) && (await boss.sync()).notifications.some(n => /still waiting/.test(n.title)));
+  await assert.rejects(akosua.do('press', { id: ID }), /You can apply pressure from/);
+  await akosua.do('undo', { token: undo }); assert.ok(!mine(akosua).pressed); await akosua.do('press', { id: ID });
+  await boss.do('remind', { ids: [ID] }); await akosua.sync(); assert.ok(isPressed(mine(akosua)), 'a reminder is not work');
+  await efua.do('status', { id: ID, status: 'progress' }); await akosua.sync(); assert.ok(!isPressed(mine(akosua)));
+  const before = pointsOf(akosua.state, 'akosua');
+  await efua.do('status', { id: ID, status: 'resolved', photo: JPG }); await akosua.sync();
+  assert.equal(pointsOf(akosua.state, 'akosua'), before + 10); assert.match(akosua.state.notifications.at(-1).text, /10 points/);
+  await assert.rejects(akosua.do('press', { id: ID }), /already resolved/);
+  await boss.do('status', { id: ID, status: 'pending' }); await akosua.sync(); assert.equal(pointsOf(akosua.state, 'akosua'), before, 'reopening takes them back');
 });
 
 test('guessing is slowed down and odd requests are refused', async t => {

@@ -8,7 +8,6 @@ const SLOW_DAYS = 7;
 
 const days = r => Math.floor((Date.now() - r.at) / DAY);
 const age = r => days(r) ? plural(days(r), 'day') : 'less than a day';
-const first = u => u.name.split(' ')[0];
 const isAre = n => n === 1 ? 'is' : 'are', hasHave = n => n === 1 ? 'has' : 'have';
 const givenAt = r => r.activity.findLast(a => a.type === 'Assigned')?.at || r.at;
 const isOpen = r => r.status !== 'resolved';
@@ -56,6 +55,8 @@ function makePlan(reports) {
 function suggestions(f) {
   const out = [];
   if (f.danger.length) { const r = f.danger[0]; out.push(['alert', `Check ${reportLink(r)} first`, `It mentions “${esc((r.title + ' ' + r.description).match(DANGER)[0].toLowerCase())}”, so it may be unsafe. Reported ${age(r)} ago at ${esc(placeName(r))}.`, `<a class="btn" href="#/app/reports/${r.id}">Open report</a>`]); }
+  const pressed = f.open.filter(isPressed);
+  if (pressed.length) { const r = pressed[0]; out.push(['alert', `${plural(pressed.length, 'report')} under pressure`, `${reportLink(r)} has had no attention for ${Math.floor((Date.now() - attendedAt(r)) / DAY)} days${r.tech ? `. It is with ${esc(first(userById(r.tech)))}` : ' and has no technician'}.${pressed.length > 1 ? ` ${plural(pressed.length - 1, 'more report')} like this.` : ''}`, `<a class="btn go" href="#/app/reports/${r.id}">Open report</a>`]); }
   if (f.asks.length) { const r = f.asks[0]; out.push(['clock', `${esc(first(userById(r.tech)))} asked for more time`, `${reportLink(r)}: “${esc(r.ask.reason)}” They want until ${shortDay(r.ask.to)}.${f.asks.length > 1 ? ` ${plural(f.asks.length - 1, 'more request')} waiting.` : ''}`, `<a class="btn go" href="#/app/reports/${r.id}">Answer</a>`]); }
   if (f.late.length) out.push(['clock', `${plural(f.late.length, 'job')} ${f.late.length === 1 ? 'is' : 'are'} overdue`, `${esc(andList([...new Set(f.late.map(r => first(userById(r.tech))))]))} may need help, parts or a new date.`, '<a class="btn" href="#/app/reports?late=1&sort=due">See them</a>']);
   if (f.undated.length) out.push(['plan', `${plural(f.undated.length, 'assigned job')} ${f.undated.length === 1 ? 'has' : 'have'} no deadline`, 'I can set one for each by how urgent it looks, counted from today.', '<button type="button" class="btn" data-agent="deadlines">Set deadlines</button>']);
@@ -79,14 +80,13 @@ const talk = []; // [question, answer] pairs, kept while logged in
 
 /* ---------- The panel ---------- */
 function briefing() {
-  const u = session.user, f = facts(), news = sinceLast(u.id), h = new Date().getHours();
-  const hello = `Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}, ${esc(first(u))}`;
+  const u = session.user, f = facts(), news = sinceLast(u.id);
   if (sessionStorage.getItem('campusfix.brief') !== 'on') // starts as one line at each login
     return `<section class="agent shut" aria-label="${AGENT}, your assistant">${face}<p><strong>${AGENT}:</strong> ${f.free.length ? `${plural(f.free.length, 'report')} ${f.free.length === 1 ? 'needs' : 'need'} a technician.` : 'Every open report has a technician.'}${requests().length ? ` ${plural(requests().length, 'technician')} ${requests().length === 1 ? 'wants' : 'want'} to join.` : ''}</p><button type="button" class="btn" data-agent="show">Show briefing</button></section>`;
   const to = (href, n, text) => `<a href="#/app/reports?${href}">${n} ${text}</a>`;
   const tips = suggestions(f), team = technicians().map(t => [t, loadOf(t.id)]).sort((a, b) => b[1] - a[1]), most = Math.max(1, ...team.map(x => x[1]));
   return `<section class="agent" aria-labelledby="agent-title">
-    <div class="agent-head">${face}<div><h2 id="agent-title" tabindex="-1">${hello}</h2><p>I’m ${AGENT}, your assistant. ${news}</p></div>
+    <div class="agent-head">${face}<div><h2 id="agent-title" tabindex="-1">Your briefing</h2><p>I’m ${AGENT}, your assistant. ${news}</p></div>
       <div class="agent-acts">${'speechSynthesis' in window ? '<button type="button" data-agent="speak" aria-pressed="false">Read aloud</button>' : ''}<button type="button" data-agent="hide">Hide</button></div></div>
     <p class="agent-sum" id="agent-sum">There are <a href="#/app/reports">${plural(f.all.length, 'report')}</a> and ${f.open.length} ${isAre(f.open.length)} still open: ${to('status=pending&assigned=no', f.free.length, 'unassigned')}, ${to('status=pending&assigned=yes', f.idle.length, 'assigned but not started')} and ${to('status=progress', f.working.length, 'being fixed')}. ${to('status=resolved', f.fixed.length, `${hasHave(f.fixed.length)} been fixed`)}.</p>
     <div class="agent-cols"><div><h3>${tips.length ? 'What I would do first' : 'Nothing needs you right now'}</h3>

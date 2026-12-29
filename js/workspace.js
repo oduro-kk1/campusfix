@@ -53,17 +53,23 @@ const newButton = '<a class="btn primary" href="#/app/report">+ Report an issue<
 const empty = (title, text, action = '') => `<div class="empty"><div><h2>${title}</h2><p>${text}</p></div>${action}</div>`;
 
 /* ---------- Overview ---------- */
+/* The time comes from the person's own device. Someone who has just joined is welcomed, not welcomed back. */
+const first = u => u.name.split(' ')[0];
+const greeting = (u, h = new Date().getHours()) => `Good ${h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : 'evening'}, ${esc(first(u))}`;
+const welcome = () => sessionStorage.getItem('campusfix.new') ? 'Welcome to CampusFix.' : 'Welcome back.';
+
 function pageOverview() {
   const u = session.user, rs = visibleReports(), base = homeList();
   const link = s => `#/app/${base}?status=${s}`;
-  let html = head('Overview', 'Here is the latest activity for your workspace.', u.role === 'reporter' ? newButton : '');
+  let html = head(greeting(u), welcome() + ' Here is the latest activity for your workspace.', u.role === 'reporter' ? newButton : '');
   if (u.role === 'technician') {
     const todo = rs.filter(r => r.status !== 'resolved').sort(byDue);
     html += dueStrip() + safetyNote() + tiles([['Assigned', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Completed', count(rs, 'resolved'), link('resolved')]]) +
       withMap('<h2>Tasks requiring attention</h2>' + (todo.length ? table(todo.slice(0, 6), base) : empty('You are up to date', 'New assignments will appear here.')), 'Tap a building to see its tasks');
   } else {
     if (u.role === 'admin') html += briefing() + dueStrip();
-    html += tiles([[u.role === 'admin' ? 'All reports' : 'My reports', rs.length, `#/app/${base}`], ['Pending', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Resolved', count(rs, 'resolved'), link('resolved')]]);
+    else html += waitingStrip();
+    html += tiles([[u.role === 'admin' ? 'All reports' : 'My reports', rs.length, `#/app/${base}`], ['Pending', count(rs, 'pending'), link('pending')], ['In progress', count(rs, 'progress'), link('progress')], ['Resolved', count(rs, 'resolved'), link('resolved')]]) + (u.role === 'reporter' ? pointsCard() : '');
     html += withMap(rs.length ? `<div class="between"><h2>Recent reports</h2><a href="#/app/${base}"><strong>View all reports ${arrow}</strong></a></div>` + table(newest(rs).slice(0, 5), base)
       : empty('No reports yet', 'When you report a fault, you can follow it from here.', newButton), 'Tap a building to see its reports');
   }
@@ -88,13 +94,13 @@ function pageList(q, kind) {
   const results = () => {
     const s = get('q').trim().toLowerCase(), order = Object.keys(STATUS);
     let rs = all.filter(r => (!get('status') || r.status === get('status')) && (!get('location') || r.location === get('location')) &&
-      (!get('category') || r.category === get('category')) && (!get('late') || isLate(r)) && (!get('assigned') || (get('assigned') === 'yes') === !!r.tech) && (!get('tech') || r.tech === get('tech')) &&
+      (!get('category') || r.category === get('category')) && (!get('late') || isLate(r)) && (!get('waiting') || canPress(r)) && (!get('pressed') || isPressed(r)) && (!get('assigned') || (get('assigned') === 'yes') === !!r.tech) && (!get('tech') || r.tech === get('tech')) &&
       (!s || [r.id, r.title, fullLocation(r), r.category, r.description].join(' ').toLowerCase().includes(s)));
     rs = newest(rs);
     if (sort === 'due') rs.sort(byDue);
     if (sort === 'oldest') rs.reverse();
     if (sort === 'status') rs.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-    const chips = [['late', get('late') && 'Overdue'], ['location', get('location')], ['category', get('category')], ['assigned', get('assigned') && (get('assigned') === 'no' ? 'Not assigned' : 'Assigned')], ['tech', get('tech') && userById(get('tech'))?.name]].filter(c => c[1]);
+    const chips = [['late', get('late') && 'Overdue'], ['waiting', get('waiting') && 'No attention for two weeks'], ['pressed', get('pressed') && 'Under pressure'], ['location', get('location')], ['category', get('category')], ['assigned', get('assigned') && (get('assigned') === 'no' ? 'Not assigned' : 'Assigned')], ['tech', get('tech') && userById(get('tech'))?.name]].filter(c => c[1]);
     const noun = tech ? 'task' : 'report';
     return `<div class="result-line"><p role="status">${rs.length === all.length ? plural(rs.length, noun) : `Showing ${rs.length} of ${plural(all.length, noun)}`}</p>
       ${chips.map(([k, v]) => `<a class="chip" href="${url({ [k]: '' })}" aria-label="Remove filter ${esc(v)}">${esc(v)} <span aria-hidden="true">×</span></a>`).join('')}</div>` +
@@ -301,21 +307,23 @@ function pageDetail(id, base) {
       `<button type="button" class="btn ${r.status === 'pending' ? '' : 'primary'}" id="resolve" ${r.status === 'progress' ? '' : 'disabled'}>Mark resolved</button>`;
     if (r.status === 'pending') hint = 'Start work before marking this task resolved.';
   }
+  if (u.role === 'reporter' && !resolved) { acts = pressButton(r); hint = pressHint(r); }
   const pic = (p, alt) => `<a class="pic" href="${p.data}" download="${esc(p.name)}"><img src="${p.data}" alt="${alt}"></a>`;
   return { title: `${r.title} ${r.id}`, html: `<a class="back" href="${lastList(base)}"><span aria-hidden="true">&lt;</span> Back to ${u.role === 'reporter' ? 'my reports' : 'list'}</a>
     ${head(esc(r.title), `${r.id} / Submitted ${fmtDate(r.at)}`, badge(r))}
-    <div class="case"><div>${tracker(r)}${askPanel(r)}<div class="detail"><section class="card"><h2>Issue details</h2><dl>${row('Location', esc(fullLocation(r)))}${row('Category', r.category)}${row('Description', esc(r.description))}
+    <div class="case"><div>${tracker(r)}${earned(r)}${askPanel(r)}<div class="detail"><section class="card"><h2>Issue details</h2><dl>${row('Location', esc(fullLocation(r)))}${row('Category', r.category)}${row('Description', esc(r.description))}
       ${u.role === 'reporter' ? '' : row('Reported by', esc(userById(r.reporter)?.name || 'Unknown'))}${row('Assigned to', r.tech ? esc(userById(r.tech).name) : 'Not assigned')}${dueRow(r)}${r.photo ? row('Photo', pic(r.photo, 'Photo of the fault')) : ''}</dl></section>
     <section class="card tint"><h2>Activity</h2><ol class="activity">${[...r.activity].reverse().map(a =>
       `<li><strong>${a.type}</strong><span>${esc(a.text)}${a.note ? '. ' + esc(a.note) : ''}</span>${a.photo ? pic(a.photo, 'Photo of the completed repair') : ''}${ago(a.at)}</li>`).join('')}</ol></section></div>
     </div>${mapSlot()}</div>
-    ${u.role === 'technician' && !resolved ? safetyNote() : ''}${acts ? `<div class="acts">${hint ? `<span class="hint">${hint}</span>` : ''}${acts}</div>` : ''}`,
+    ${u.role === 'technician' && !resolved ? safetyNote() : ''}${acts ? `<div class="acts">${hint ? `<span class="hint" id="press-hint">${hint}</span>` : ''}${acts}</div>` : ''}`,
   mount() {
     const mapState = { counts: { [r.location]: { pending: 0, progress: 0, resolved: 0, [r.status]: 1 } }, selected: r.location, report: r, reports: [r], exact: true, key: r.id };
     maps.mount(mapState);
     const on = (sel, fn) => $(sel)?.addEventListener('click', fn);
     const finish = (message, undo) => { render(true); $('.page-head .badge')?.classList.add('stamped'); toast(message, undo && revert(undo)); };
     mountDeadlines(r, finish);
+    mountPress(r, finish);
     on('#assign', async () => {
       if (!technicians().length) { await dialog({ title: 'No active technicians', body: '<p>Add a technician on the <a href="#/app/staff">Staff accounts</a> page, then assign this report.</p>', cancel: 'Close' }); return; }
       const load = t => db.reports.filter(x => x.tech === t.id && x.status !== 'resolved').length;

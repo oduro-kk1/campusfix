@@ -26,6 +26,15 @@ const dueIn = (days, now = Date.now()) => new Date(now).setUTCHours(24 * days + 
 const isLate = (r, now = Date.now()) => !!r.due && r.status !== 'resolved' && now > r.due;
 /* 'soon' or 'late' when somebody should be told about a deadline and has not been yet. */
 const noticeFor = (r, now = Date.now()) => !r.tech || !r.due || r.status === 'resolved' ? '' : now > r.due ? (r.told === 'late' ? '' : 'late') : r.due - now < WARN_HOURS * HOUR && !r.told ? 'soon' : '';
+/* Points are counted from the reports themselves, so reopening one takes its points back. */
+const POINTS = 10;
+const pointsOf = (db, id) => POINTS * db.reports.filter(r => r.reporter === id && r.status === 'resolved').length;
+/* A reporter may press for action once a fault has had no attention for two weeks, and again two weeks after that.
+   Being given a technician counts as attention. Reminders and moved deadlines do not, because nobody has worked on it. */
+const PRESS_DAYS = 14, ATTENTION = ['Assigned', 'In progress', 'Work note', 'More time requested', 'Resolved'];
+const attendedAt = r => Math.max(r.at, ...r.activity.filter(a => ATTENTION.includes(a.type)).map(a => a.at));
+const pressAt = r => Math.max(attendedAt(r), r.pressed || 0) + PRESS_DAYS * DAY;
+const isPressed = r => r.status !== 'resolved' && r.pressed > attendedAt(r);
 /* Outdoor faults are named by the thing and the building closest to the pin. */
 const placeName = r => r.location === OUTDOORS ? `${r.thing} near ${r.near}` : r.location;
 
@@ -307,7 +316,7 @@ const ACTIONS = {
     if (reopened && r.due && r.due < now) setDue(r, dueFrom({}, r)); // reopened, so it needs a new deadline
     log(r, STATUS[status], { pending: 'Returned to pending', progress: 'Work started', resolved: 'Repair completed' }[status], { ...(note && { note }), ...(photo && { photo }), ...(status === 'resolved' && r.due && { due: r.due }) });
     const line = status === 'resolved' ? `${r.id} has been resolved.` : `${r.id} is now ${STATUS[status].toLowerCase()}.`, title = status === 'resolved' ? 'Report resolved' : 'Report updated';
-    notify(r.reporter, title, line, r.id);
+    notify(r.reporter, title, status === 'resolved' ? `${line} You earned ${POINTS} points.` : line, r.id);
     if (r.tech && r.tech !== me.id) notify(r.tech, title, line, r.id);
     tellAdmins(title, line, r.id);
   } },
@@ -365,6 +374,17 @@ const ACTIONS = {
       notify(r.tech, 'Please start this job', `${r.id} ${r.title} has waited ${d ? `${d} ${d === 1 ? 'day' : 'days'}` : 'less than a day'}.`, r.id);
     });
     return { done: due.length };
+  } },
+
+  press: { who: ['reporter'], undo: true, run({ db, me, now, dayName, log, notify, tellAdmins }, a) {
+    const r = db.reports.find(x => x.id === a.id && x.reporter === me.id) || fail('You can only do this for your own report.');
+    if (r.status === 'resolved') fail('This report is already resolved.');
+    if (now < pressAt(r)) fail(`You can apply pressure from ${dayName(pressAt(r))} if nobody works on it before then.`);
+    const days = Math.floor((now - attendedAt(r)) / DAY);
+    r.pressed = now;
+    log(r, 'Pressure', `No attention for ${days} days`);
+    notify(r.tech, 'The reporter is still waiting', `${r.id} ${r.title} has had no update for ${days} days. Start it, add a note or ask for more time.`, r.id);
+    tellAdmins('A reporter is still waiting', `${r.id} ${r.title} has had no attention for ${days} days${r.tech ? '' : ' and has no technician'}.`, r.id);
   } },
 
   /* Staff accounts. Accounts are never deleted, so old reports keep their names. */

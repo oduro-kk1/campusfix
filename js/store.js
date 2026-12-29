@@ -34,7 +34,7 @@ const session = {
   get user() { return db.users.find(u => u.id === sessionStorage.getItem('campusfix.user') && !u.off) || null; },
   get token() { return sessionStorage.getItem('campusfix.token'); },
   set(id) {
-    ['since', 'brief'].forEach(k => sessionStorage.removeItem('campusfix.' + k));
+    ['since', 'brief', 'new'].forEach(k => sessionStorage.removeItem('campusfix.' + k));
     if (id) return sessionStorage.setItem('campusfix.user', id);
     if (API && this.token) { call('do/logout', {}).catch(() => {}); db = { ...EMPTY, board: db.board }; }
     ['user', 'token'].forEach(k => sessionStorage.removeItem('campusfix.' + k));

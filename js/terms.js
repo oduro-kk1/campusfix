@@ -1,7 +1,7 @@
 /* Terms and conditions, one set for everyone and one for each role, and the box people tick to agree. */
 'use strict';
 
-const TERMS_DATE = '25 December 2026';
+const TERMS_DATE = '29 December 2026';
 const TERMS = {
   everyone: ['Everyone', [
     ['About CampusFix', 'CampusFix is built and run by KNUST students as a course project. It is not an official university service, and some of the reports it shows are examples. If a repair cannot wait, contact the maintenance office as well.'],
@@ -18,6 +18,7 @@ const TERMS = {
     ['Location', 'CampusFix checks that you are around KNUST before you report. That check is not saved. A spot you pin is saved with your report and seen by the maintenance team.'],
     ['Your safety', 'Never touch, climb or try to repair a fault to report it. Stay back and photograph it from a safe distance.'],
     ['Repair times', 'An expected date is a target and can change. Sending a report does not guarantee a repair by a certain date. You can follow its progress at any time.'],
+    ['Points and pressure', 'You earn points when a fault you reported is fixed. They have no cash value, and points gained from false or repeated reports may not count. Use Apply pressure only when a fault still needs fixing.'],
   ]],
   technician: ['Technicians', [
     ['Work in groups', 'Go to every job with at least one other person, and make sure someone knows where you are.'],

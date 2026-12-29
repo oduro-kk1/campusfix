@@ -70,7 +70,7 @@ function pageConfirm() {
     $('#code').inputMode = 'numeric';
     liveRules(rules);
     submit('#confirm', rules, 'Confirming…', f => act('confirm', { id: p.id, code: f.code.replace(/\s/g, ''), agree: true }), async r => {
-      sessionStorage.removeItem(CONFIRM); await goAfterLogin(r.login); toast('Email confirmed. Welcome to CampusFix.');
+      sessionStorage.removeItem(CONFIRM); await goAfterLogin(r.login); sessionStorage.setItem('campusfix.new', 1); toast('Email confirmed. Welcome to CampusFix.');
     });
     $('#resend').onclick = async e => {
       $('#form-err').textContent = '';

@@ -33,7 +33,7 @@ function placeFab() {
   const right = fab.offsetLeft + fab.offsetWidth, top = fab.offsetTop, bottom = top + fab.offsetHeight;
   const hits = b => { const r = b.getBoundingClientRect(); return r.width && r.bottom > top - 6 && r.top < bottom + 6 && r.right > fab.offsetLeft - 6 && r.left < right + 6; };
   const own = $$('main a.btn.primary').some(a => a.hash === fab.hash && (r => r.width && r.bottom > 60 && r.top < innerHeight - 60)(a.getBoundingClientRect()));
-  fab.classList.toggle('away', own || $$('.stage button:not(.shot), .stage [role=group] button').some(hits));
+  fab.classList.toggle('away', own || $$('.stage button:not(.shot), .stage [role=group] button, #press, #press-hint').some(hits));
 }
 let fabWait = 0;
 const fabSoon = () => { fabWait ||= requestAnimationFrame(() => { fabWait = 0; placeFab(); }); };

@@ -18,9 +18,9 @@ const timeAsks = () => db.reports.filter(r => r.ask).sort((a, b) => a.ask.at - b
 
 /* The strip on Overview that only appears when a deadline needs somebody. */
 function dueStrip() {
-  const u = session.user, late = lateJobs(), asks = u.role === 'admin' ? timeAsks() : [], base = homeList();
-  if (!late.length && !asks.length) return '';
-  return `<aside class="due-strip" aria-label="Deadlines">${late.length ? `<p>${icon('pending')}<span><strong>${plural(late.length, 'job')} overdue.</strong> ${u.role === 'admin' ? 'Check whether the technician needs help or parts.' : 'Finish safely, or ask for more time.'}</span><a class="btn" href="#/app/${base}?late=1&sort=due">See ${late.length === 1 ? 'it' : 'them'}</a></p>` : ''}
+  const u = session.user, late = lateJobs(), asks = u.role === 'admin' ? timeAsks() : [], base = homeList(), pressed = pressedLine(base);
+  if (!late.length && !asks.length && !pressed) return '';
+  return `<aside class="due-strip" aria-label="Needs attention">${pressed}${late.length ? `<p>${icon('pending')}<span><strong>${plural(late.length, 'job')} overdue.</strong> ${u.role === 'admin' ? 'Check whether the technician needs help or parts.' : 'Finish safely, or ask for more time.'}</span><a class="btn" href="#/app/${base}?late=1&sort=due">See ${late.length === 1 ? 'it' : 'them'}</a></p>` : ''}
     ${asks.length ? `<p>${icon('staff')}<span><strong>${esc(userById(asks[0].tech).name)} asked for more time</strong> on ${esc(asks[0].title)}${asks.length > 1 ? `, and ${asks.length - 1} more` : ''}.</span><a class="btn" href="#/app/${base}/${asks[0].id}">Answer</a></p>` : ''}</aside>`;
 }
 
